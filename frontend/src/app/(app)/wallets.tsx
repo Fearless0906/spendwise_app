@@ -15,9 +15,15 @@ import { Card, ListCard, SectionHeader } from '@/components/ui/primitives';
 import { ConfirmDialog } from '@/components/ui/sheet';
 import { Text } from '@/components/ui/text';
 import { useLedger } from '@/hooks/use-ledger';
-import { currencySymbol, formatMoney } from '@/lib/format';
-import { useCreateWallet, useDeleteWallet } from '@/lib/queries';
-import { walletFormSchema, type Wallet, type WalletFormInput, type WalletFormValues } from '@/lib/schemas';
+import { currencySymbol, formatMoney, formatShortDate } from '@/lib/format';
+import { useCreateWallet, useDeleteTransfer, useDeleteWallet, useTransfers } from '@/lib/queries';
+import {
+  walletFormSchema,
+  type Transfer,
+  type Wallet,
+  type WalletFormInput,
+  type WalletFormValues,
+} from '@/lib/schemas';
 
 const kindOptions: { value: Wallet['kind']; label: string; emoji: string }[] = [
   { value: 'checking', label: 'Checking', emoji: '💳' },
@@ -37,6 +43,9 @@ export default function WalletsScreen() {
   const createWallet = useCreateWallet();
   const deleteWallet = useDeleteWallet();
   const [pendingDelete, setPendingDelete] = useState<Wallet | null>(null);
+  const transfers = useTransfers();
+  const deleteTransfer = useDeleteTransfer();
+  const [pendingTransfer, setPendingTransfer] = useState<Transfer | null>(null);
 
   const { control, handleSubmit, reset, setValue, formState } = useForm<WalletFormInput, unknown, WalletFormValues>({
     resolver: zodResolver(walletFormSchema),
@@ -65,6 +74,19 @@ export default function WalletsScreen() {
   }
 
   const txCount = (walletId: string) => transactions.filter((tx) => tx.wallet_id === walletId).length;
+  const transferCount = (walletId: string) =>
+    (transfers.data ?? []).filter((t) => t.from_wallet_id === walletId || t.to_wallet_id === walletId).length;
+  const walletName = (id: string) => ledger.lookups.wallet.get(id)?.name ?? 'Wallet';
+  const recentTransfers = (transfers.data ?? []).slice(0, 10);
+
+  const deleteWalletMessage = (wallet: Wallet) => {
+    const moves = transferCount(wallet.id);
+    if (moves > 0) {
+      return `${wallet.name} has ${moves} transfer${moves === 1 ? '' : 's'}. Delete them under Recent Transfers first so your other wallets keep the right balance.`;
+    }
+    const count = txCount(wallet.id);
+    return count > 0 ? `This also deletes its ${count} transactions.` : 'This wallet has no transactions.';
+  };
 
   return (
     <Screen header={header}>
@@ -87,7 +109,7 @@ export default function WalletsScreen() {
                     onPress={() => setPendingDelete(wallet)}
                     hitSlop={8}
                   >
-                    <Icon name="delete-outline" size={20} color="ink-2" />
+                    <Icon name="delete_outline" size={20} color="ink-2" />
                   </Pressable>
                 </View>
               }
@@ -102,7 +124,49 @@ export default function WalletsScreen() {
             {formatMoney(totalBalance, currency)}
           </Text>
         </View>
+        {wallets.length > 1 && (
+          <Button
+            label="Transfer Money"
+            icon="swap_horiz"
+            variant="soft"
+            onPress={() => router.navigate('/transfers/new')}
+          />
+        )}
       </View>
+
+      {recentTransfers.length > 0 && (
+        <View className="gap-md">
+          <SectionHeader title="Recent Transfers" count={transfers.data?.length ?? 0} />
+          <ListCard>
+            {recentTransfers.map((transfer) => (
+              <View key={transfer.id} className="flex-row items-center gap-md px-lg py-md">
+                <View className="h-10 w-10 items-center justify-center rounded-full bg-secondary/10">
+                  <Icon name="swap_horiz" size={20} color="secondary" />
+                </View>
+                <View className="min-w-0 flex-1">
+                  <Text variant="title-md" numberOfLines={1}>
+                    {walletName(transfer.from_wallet_id)} → {walletName(transfer.to_wallet_id)}
+                  </Text>
+                  <Text variant="body-sm" numberOfLines={1} className="text-ink-2">
+                    {[transfer.note, formatShortDate(transfer.occurred_at)].filter(Boolean).join(' · ')}
+                  </Text>
+                </View>
+                <Text variant="title-md" numeric>
+                  {formatMoney(transfer.amount, currency)}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Delete transfer of ${formatMoney(transfer.amount, currency)}`}
+                  onPress={() => setPendingTransfer(transfer)}
+                  hitSlop={8}
+                >
+                  <Icon name="delete_outline" size={20} color="ink-2" />
+                </Pressable>
+              </View>
+            ))}
+          </ListCard>
+        </View>
+      )}
 
       <Card className="gap-lg rounded-xl p-xl">
         <Text variant="title-lg">Add Wallet</Text>
@@ -173,11 +237,7 @@ export default function WalletsScreen() {
       <ConfirmDialog
         visible={pendingDelete !== null}
         title={`Delete ${pendingDelete?.name ?? 'wallet'}?`}
-        message={
-          pendingDelete && txCount(pendingDelete.id) > 0
-            ? `This also deletes its ${txCount(pendingDelete.id)} transactions.`
-            : 'This wallet has no transactions.'
-        }
+        message={pendingDelete ? deleteWalletMessage(pendingDelete) : ''}
         confirmLabel="Delete"
         destructive
         loading={deleteWallet.isPending}
@@ -191,6 +251,29 @@ export default function WalletsScreen() {
             toast.show(error instanceof Error ? error.message : 'Could not delete wallet');
           }
           setPendingDelete(null);
+        }}
+      />
+      <ConfirmDialog
+        visible={pendingTransfer !== null}
+        title="Delete transfer?"
+        message={
+          pendingTransfer
+            ? `${formatMoney(pendingTransfer.amount, currency)} goes back to ${walletName(pendingTransfer.from_wallet_id)} and leaves ${walletName(pendingTransfer.to_wallet_id)}.`
+            : ''
+        }
+        confirmLabel="Delete"
+        destructive
+        loading={deleteTransfer.isPending}
+        onCancel={() => setPendingTransfer(null)}
+        onConfirm={async () => {
+          if (!pendingTransfer) return;
+          try {
+            await deleteTransfer.mutateAsync(pendingTransfer.id);
+            toast.show('Transfer deleted');
+          } catch (error) {
+            toast.show(error instanceof Error ? error.message : 'Could not delete transfer');
+          }
+          setPendingTransfer(null);
         }}
       />
     </Screen>

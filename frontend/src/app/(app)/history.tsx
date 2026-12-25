@@ -127,7 +127,7 @@ export default function HistoryScreen() {
           className="flex-row items-center gap-xs rounded-full border border-line bg-surface px-sm py-xs"
         >
           <Text variant="label-sm">{walletLabel}</Text>
-          <Icon name="expand-more" size={16} />
+          <Icon name="expand_more" size={16} />
         </Pressable>
         <View className="min-w-0 flex-1 flex-row items-center gap-xs">
           <Icon name="search" size={18} color="ink-2" />
@@ -232,7 +232,7 @@ export default function HistoryScreen() {
 
       <View accessibilityLabel="Transaction history table" className="overflow-hidden rounded-lg border border-line bg-surface">
         {visible.length === 0 ? (
-          <EmptyState icon="search-off" title="No matching transactions" body="Try another category, wallet or search term." />
+          <EmptyState icon="search_off" title="No matching transactions" body="Try another category, wallet or search term." />
         ) : (
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             <View>

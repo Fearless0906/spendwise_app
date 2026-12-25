@@ -75,5 +75,15 @@ begin
     (uid, main_id,   c_food,      'expense', 312.00,  'Costco Wholesale',       now() - interval '35 days',            'completed', 'Debit card ending in 1180'),
     (uid, main_id,   c_housing,   'expense', 1200.00, 'Oakwood Apartments',     now() - interval '37 days',            'completed', 'Bank transfer'),
     (uid, main_id,   c_income,    'income',  3250.00, 'Salary Deposit',         now() - interval '32 days',            'completed', 'Direct deposit');
+
+  insert into public.transfers (user_id, from_wallet_id, to_wallet_id, amount, note, occurred_at) values
+    (uid, main_id, travel_id,  150.00, 'Holiday top-up', now() - interval '6 days'),
+    (uid, main_id, savings_id, 200.00, 'Monthly saving', now() - interval '4 days');
+
+  -- Triggers stamp notifications with the seed time; date them like the events they describe.
+  update public.notifications n set created_at = t.occurred_at
+    from public.transfers t where n.transfer_id = t.id and n.user_id = uid;
+  update public.notifications set created_at = now() - interval '40 days', read_at = now() - interval '40 days'
+    where user_id = uid and kind = 'welcome';
 end;
 $$;

@@ -59,7 +59,7 @@ export default function LaunchScreen() {
       >
         <View className="items-center gap-lg pt-lg">
           <View className="h-20 w-20 items-center justify-center rounded-xl bg-primary shadow-sm">
-            <Icon name="account-balance-wallet" size={40} color="on-primary" />
+            <Icon name="account_balance_wallet" size={40} color="on-primary" filled />
           </View>
           <View className="items-center gap-xs">
             <Text variant="display-lg-mobile">SpendWise</Text>
@@ -98,7 +98,7 @@ export default function LaunchScreen() {
             {items.map((item) => (
               <Card key={item.key} className="flex-row items-center justify-between p-md">
                 <View className="flex-row items-center gap-md">
-                  <Icon name="check-circle" size={20} color="on-primary-soft" />
+                  <Icon name="check_circle" size={20} color="on-primary-soft" />
                   <Text variant="title-md">{item.label}</Text>
                 </View>
                 <Text variant="body-sm" numeric className="text-ink-2">
@@ -109,7 +109,7 @@ export default function LaunchScreen() {
           </View>
         )}
 
-        <Button label="Open SpendWise" trailingIcon="arrow-forward" onPress={open} disabled={!synced} />
+        <Button label="Open SpendWise" trailingIcon="arrow_forward" onPress={open} disabled={!synced} />
       </ScrollView>
     </View>
   );

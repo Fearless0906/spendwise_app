@@ -238,7 +238,7 @@ export default function ReportsScreen() {
             </Text>
           </View>
           {report.series.length === 0 ? (
-            <EmptyState icon="show-chart" title="No spending yet" body="Add expenses to see trends by category." />
+            <EmptyState icon="show_chart" title="No spending yet" body="Add expenses to see trends by category." />
           ) : (
             <>
               <View className="pt-sm">

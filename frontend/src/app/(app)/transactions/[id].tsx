@@ -52,7 +52,7 @@ export default function TransactionDetailsScreen() {
         {transaction.error ? (
           <ErrorState error={transaction.error} onRetry={transaction.refetch} />
         ) : (
-          <EmptyState icon="receipt-long" title="Transaction not found" body="It may have been deleted." />
+          <EmptyState icon="receipt_long" title="Transaction not found" body="It may have been deleted." />
         )}
       </Screen>
     );
@@ -130,7 +130,7 @@ export default function TransactionDetailsScreen() {
         <View className="flex-row items-center gap-md">
           <Button
             label="Split Expense"
-            icon="call-split"
+            icon="call_split"
             className="flex-1"
             disabled={tx.amount < 0.02}
             onPress={() => setConfirm('split')}

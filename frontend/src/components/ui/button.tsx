@@ -83,9 +83,11 @@ type IconButtonProps = Omit<PressableProps, 'children'> & {
   accessibilityLabel: string;
   active?: boolean;
   size?: 40 | 44;
+  /** Unread count shown as a small badge; hidden when 0. */
+  badge?: number;
 };
 
-export function IconButton({ icon, active, size = 40, className, ...props }: IconButtonProps & { className?: string }) {
+export function IconButton({ icon, active, size = 40, badge = 0, className, ...props }: IconButtonProps & { className?: string }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -97,7 +99,17 @@ export function IconButton({ icon, active, size = 40, className, ...props }: Ico
       style={{ width: size, height: size }}
       {...props}
     >
-      <Icon name={icon} size={20} color={active ? 'on-primary-soft' : 'ink'} />
+      <Icon name={icon} size={20} color={active ? 'on-primary-soft' : 'ink'} filled={active} />
+      {badge > 0 && (
+        <View
+          pointerEvents="none"
+          className="absolute -right-1 -top-1 min-w-[18px] items-center rounded-full border-2 border-background bg-danger px-[4px]"
+        >
+          <Text variant="label-sm" numeric className="text-on-danger" style={{ fontSize: 10, lineHeight: 14 }}>
+            {badge > 9 ? '9+' : badge}
+          </Text>
+        </View>
+      )}
     </Pressable>
   );
 }

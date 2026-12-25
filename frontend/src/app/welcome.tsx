@@ -19,12 +19,12 @@ import { budgetFormSchema, type BudgetFormInput, type BudgetFormValues, type Wal
 import { useAuth } from '@/providers/auth-provider';
 
 const walletIcon: Record<Wallet['kind'], IconName> = {
-  checking: 'account-balance-wallet',
+  checking: 'account_balance_wallet',
   savings: 'savings',
-  credit: 'credit-card',
-  investment: 'trending-up',
+  credit: 'credit_card',
+  investment: 'trending_up',
   cash: 'payments',
-  other: 'account-balance',
+  other: 'account_balance',
 };
 
 const STEPS = 3;
@@ -218,7 +218,7 @@ export default function WelcomeGuideScreen() {
         )}
         <Button
           label={step < STEPS ? 'Next Step' : 'Continue to Dashboard'}
-          trailingIcon="arrow-forward"
+          trailingIcon="arrow_forward"
           className="flex-1"
           loading={updateProfile.isPending}
           onPress={() => next()}

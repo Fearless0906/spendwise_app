@@ -12,6 +12,7 @@ import { Badge, Card, Chip, ChipRow, Dot, EmptyState, ListCard, ProgressBar, Sec
 import { Text } from '@/components/ui/text';
 import { useLedger } from '@/hooks/use-ledger';
 import { firstName, formatMoney, formatMonth, formatPercent, formatRelative } from '@/lib/format';
+import { useTransfers } from '@/lib/queries';
 import {
   balanceTrend,
   bucketedSpending,
@@ -41,6 +42,7 @@ export default function DashboardScreen() {
   const ledger = useLedger();
   const { profile, wallets, categories, transactions, currency, totalBalance, lookups } = ledger;
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
+  const transfers = useTransfers();
 
   const name = profile?.full_name || session?.user.email?.split('@')[0] || 'there';
 
@@ -88,6 +90,27 @@ export default function DashboardScreen() {
       recent: transactions.filter(matchesFilter).slice(0, 5),
     };
   }, [transactions, categories, profile, totalBalance, categoryFilter]);
+
+  const activity = useMemo(() => {
+    const walletName = (id: string) => lookups.wallet.get(id)?.name ?? 'a wallet';
+    const items = [
+      ...transactions.slice(0, 4).map((tx) => ({
+        id: tx.id,
+        at: tx.occurred_at,
+        verb: tx.kind === 'income' ? 'received' : 'spent',
+        amount: tx.amount,
+        rest: `${tx.kind === 'income' ? 'from' : 'at'} ${tx.merchant}`,
+      })),
+      ...(transfers.data ?? []).slice(0, 4).map((transfer) => ({
+        id: transfer.id,
+        at: transfer.occurred_at,
+        verb: 'moved',
+        amount: transfer.amount,
+        rest: `from ${walletName(transfer.from_wallet_id)} to ${walletName(transfer.to_wallet_id)}`,
+      })),
+    ];
+    return items.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 4);
+  }, [transactions, transfers.data, lookups]);
 
   const header = <GreetingAppBar name={name} greeting={greetingFor()} onAvatarPress={() => router.navigate('/settings')} />;
 
@@ -252,7 +275,7 @@ export default function DashboardScreen() {
           <SectionHeader
             title="Active Wallets"
             count={wallets.length}
-            action={<LinkButton label="Manage" trailingIcon="chevron-right" onPress={() => router.navigate('/wallets')} />}
+            action={<LinkButton label="Manage" trailingIcon="chevron_right" onPress={() => router.navigate('/wallets')} />}
           />
           <ListCard>
             {wallets.map((wallet) => (
@@ -265,11 +288,11 @@ export default function DashboardScreen() {
           <SectionHeader
             title="Recent Transactions"
             count={stats.monthCount}
-            action={<LinkButton label="See all" trailingIcon="chevron-right" onPress={() => router.navigate('/history')} />}
+            action={<LinkButton label="See all" trailingIcon="chevron_right" onPress={() => router.navigate('/history')} />}
           />
           {stats.recent.length === 0 ? (
             <Card>
-              <EmptyState icon="receipt-long" title="No transactions yet" body="Tap Add Expense to log your first purchase." />
+              <EmptyState icon="receipt_long" title="No transactions yet" body="Tap Add Expense to log your first purchase." />
             </Card>
           ) : (
             <ListCard>
@@ -287,25 +310,25 @@ export default function DashboardScreen() {
           )}
         </View>
 
-        {transactions.length > 0 && (
+        {activity.length > 0 && (
           <View className="gap-md">
             <Text variant="title-lg">Activity Timeline</Text>
             <Card className="gap-lg p-lg">
-              {transactions.slice(0, 4).map((tx, index) => (
-                <View key={tx.id} className="flex-row items-start gap-md">
+              {activity.map((item, index) => (
+                <View key={item.id} className="flex-row items-start gap-md">
                   <View className="mt-1.5">
                     <Dot tone={rankTones[index % 3]!} />
                   </View>
                   <View className="flex-1 flex-row items-baseline justify-between gap-sm">
                     <Text variant="body-md" className="flex-1">
-                      {firstName(name)} {tx.kind === 'income' ? 'received' : 'spent'}{' '}
+                      {firstName(name)} {item.verb}{' '}
                       <Text variant="body-md-strong" numeric>
-                        {formatMoney(tx.amount, currency)}
+                        {formatMoney(item.amount, currency)}
                       </Text>{' '}
-                      {tx.kind === 'income' ? 'from' : 'at'} {tx.merchant}
+                      {item.rest}
                     </Text>
                     <Text variant="label-sm" className="text-ink-2">
-                      {formatRelative(tx.occurred_at)}
+                      {formatRelative(item.at)}
                     </Text>
                   </View>
                 </View>

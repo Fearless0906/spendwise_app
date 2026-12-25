@@ -68,7 +68,7 @@ export function SheetOption({
           ) : null}
         </View>
       </View>
-      {selected && <Icon name="check-circle" size={20} color="on-primary-soft" />}
+      {selected && <Icon name="check_circle" size={20} color="on-primary-soft" />}
     </Pressable>
   );
 }

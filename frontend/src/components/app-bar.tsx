@@ -2,11 +2,9 @@ import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useBudgetStatus } from '@/hooks/use-budget-status';
-import { formatMoney } from '@/lib/format';
+import { useNotifications } from '@/lib/queries';
 
 import { Avatar } from './avatar';
-import { useToast } from './toast';
 import { IconButton } from './ui/button';
 import { Text } from './ui/text';
 
@@ -23,21 +21,19 @@ function HeaderShell({ children }: { children: React.ReactNode }) {
 }
 
 /** Notifications + Add actions shared by every main screen's app bar. */
-export function HeaderActions({ addActive }: { addActive?: boolean }) {
+export function HeaderActions({ addActive, notificationsActive }: { addActive?: boolean; notificationsActive?: boolean }) {
   const router = useRouter();
-  const toast = useToast();
-  const budget = useBudgetStatus();
-  const notify = () => {
-    if (!budget) return toast.show('You’re all caught up');
-    if (budget.alertsOn && budget.ratio >= 0.8) {
-      toast.show(`${Math.round(budget.ratio * 100)}% of your ${formatMoney(budget.budget, budget.currency)} budget used`);
-    } else {
-      toast.show(`You’re all caught up · ${formatMoney(budget.remaining, budget.currency)} left this month`);
-    }
-  };
+  const notifications = useNotifications();
+  const unread = notifications.data?.filter((item) => !item.read_at).length ?? 0;
   return (
     <View className="flex-row items-center gap-sm">
-      <IconButton icon="notifications" accessibilityLabel="Notifications" onPress={notify} />
+      <IconButton
+        icon="notifications"
+        accessibilityLabel={unread ? `Notifications, ${unread} unread` : 'Notifications'}
+        active={notificationsActive}
+        badge={unread}
+        onPress={() => router.navigate('/notifications')}
+      />
       <IconButton
         icon="add"
         accessibilityLabel="Add Transaction"
@@ -59,16 +55,26 @@ export function TitleAppBar({ title }: { title: string }) {
   );
 }
 
-export function BackAppBar({ title, onBack, addActive }: { title: string; onBack: () => void; addActive?: boolean }) {
+export function BackAppBar({
+  title,
+  onBack,
+  addActive,
+  notificationsActive,
+}: {
+  title: string;
+  onBack: () => void;
+  addActive?: boolean;
+  notificationsActive?: boolean;
+}) {
   return (
     <HeaderShell>
       <View className="min-w-0 flex-1 flex-row items-center gap-sm">
-        <IconButton icon="arrow-back" accessibilityLabel="Back" onPress={onBack} />
+        <IconButton icon="arrow_back" accessibilityLabel="Back" onPress={onBack} />
         <Text variant="title-lg" accessibilityRole="header" numberOfLines={1} className="flex-1">
           {title}
         </Text>
       </View>
-      <HeaderActions addActive={addActive} />
+      <HeaderActions addActive={addActive} notificationsActive={notificationsActive} />
     </HeaderShell>
   );
 }
