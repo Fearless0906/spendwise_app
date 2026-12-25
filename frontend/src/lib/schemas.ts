@@ -73,6 +73,30 @@ export const exportTemplateSchema = z.object({
 });
 export type ExportTemplate = z.infer<typeof exportTemplateSchema>;
 
+export const transferSchema = z.object({
+  id: z.string().uuid(),
+  from_wallet_id: z.string().uuid(),
+  to_wallet_id: z.string().uuid(),
+  amount: money,
+  note: z.string().nullable(),
+  occurred_at: z.string(),
+  created_at: z.string(),
+});
+export type Transfer = z.infer<typeof transferSchema>;
+
+export const notificationKindSchema = z.enum(['budget_warning', 'budget_exceeded', 'transfer', 'welcome']);
+export const notificationSchema = z.object({
+  id: z.string().uuid(),
+  kind: notificationKindSchema,
+  title: z.string(),
+  body: z.string(),
+  transaction_id: z.string().uuid().nullable(),
+  transfer_id: z.string().uuid().nullable(),
+  read_at: z.string().nullable(),
+  created_at: z.string(),
+});
+export type AppNotification = z.infer<typeof notificationSchema>;
+
 // ---------------------------------------------------------------------------
 // Form schemas
 // ---------------------------------------------------------------------------
@@ -124,6 +148,20 @@ export const budgetFormSchema = z.object({
 });
 export type BudgetFormInput = z.input<typeof budgetFormSchema>;
 export type BudgetFormValues = z.output<typeof budgetFormSchema>;
+
+export const transferFormSchema = z
+  .object({
+    amount: amountInputSchema,
+    fromWalletId: z.string().uuid('Choose the wallet to move money from'),
+    toWalletId: z.string().uuid('Choose the wallet to move money to'),
+    note: z.string().trim().max(200),
+  })
+  .refine((values) => values.fromWalletId !== values.toWalletId, {
+    path: ['toWalletId'],
+    message: 'Pick a different wallet',
+  });
+export type TransferFormInput = z.input<typeof transferFormSchema>;
+export type TransferFormValues = z.output<typeof transferFormSchema>;
 
 export const templateFormSchema = z.object({
   name: z.string().trim().min(1, 'Name the template').max(60),

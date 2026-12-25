@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import * as api from './api';
-import type { Profile, Transaction } from './schemas';
+import { getBiometricSupport } from './biometrics';
+import type { AppNotification, Profile, Transaction } from './schemas';
 
 export const queryKeys = {
   profile: ['profile'] as const,
@@ -10,6 +11,9 @@ export const queryKeys = {
   transactions: ['transactions'] as const,
   transaction: (id: string) => ['transactions', id] as const,
   exportTemplates: ['export-templates'] as const,
+  transfers: ['transfers'] as const,
+  notifications: ['notifications'] as const,
+  passkeys: ['passkeys'] as const,
   receiptUrl: (path: string) => ['receipt-url', path] as const,
 };
 
@@ -25,6 +29,13 @@ export const useTransactions = () =>
   useQuery({ queryKey: queryKeys.transactions, queryFn: api.fetchTransactions });
 export const useExportTemplates = () =>
   useQuery({ queryKey: queryKeys.exportTemplates, queryFn: api.fetchExportTemplates });
+export const useTransfers = () => useQuery({ queryKey: queryKeys.transfers, queryFn: api.fetchTransfers });
+export const useNotifications = ({ enabled = true }: QueryToggle = {}) =>
+  useQuery({ queryKey: queryKeys.notifications, queryFn: api.fetchNotifications, enabled, refetchInterval: 60_000 });
+export const useBiometricSupport = () =>
+  useQuery({ queryKey: ['biometric-support'], queryFn: getBiometricSupport, staleTime: Infinity });
+export const usePasskeys = ({ enabled = true }: QueryToggle = {}) =>
+  useQuery({ queryKey: queryKeys.passkeys, queryFn: api.fetchPasskeys, enabled });
 
 export function useTransaction(id: string | undefined) {
   const queryClient = useQueryClient();
@@ -46,13 +57,15 @@ export function useReceiptUrl(path: string | null | undefined) {
   });
 }
 
-/** Transactions change wallet balances, so both are refreshed together. */
+/** Ledger writes change wallet balances and can raise budget/transfer notifications. */
 function useInvalidateLedger() {
   const queryClient = useQueryClient();
   return () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: queryKeys.transactions }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.transfers }),
       queryClient.invalidateQueries({ queryKey: queryKeys.wallets }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.notifications }),
     ]);
 }
 
@@ -75,11 +88,12 @@ export function useDeleteTransaction() {
 
 export function useSplitTransaction() {
   const queryClient = useQueryClient();
+  const invalidate = useInvalidateLedger();
   return useMutation({
     mutationFn: ({ id, parts }: { id: string; parts: number }) => api.splitTransaction(id, parts),
     onSuccess: (rows) => {
       rows.forEach((row) => queryClient.setQueryData(queryKeys.transaction(row.id), row));
-      return queryClient.invalidateQueries({ queryKey: queryKeys.transactions });
+      return invalidate();
     },
   });
 }
@@ -146,5 +160,60 @@ export function useCreateExportTemplate() {
   return useMutation({
     mutationFn: api.createExportTemplate,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.exportTemplates }),
+  });
+}
+
+export function useCreateTransfer() {
+  const invalidate = useInvalidateLedger();
+  return useMutation({ mutationFn: api.createTransfer, onSuccess: invalidate });
+}
+
+export function useDeleteTransfer() {
+  const invalidate = useInvalidateLedger();
+  return useMutation({ mutationFn: api.deleteTransfer, onSuccess: invalidate });
+}
+
+export function useMarkNotificationsRead() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: api.markNotificationsRead,
+    onMutate: async (ids) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.notifications });
+      const previous = queryClient.getQueryData<AppNotification[]>(queryKeys.notifications);
+      const readAt = new Date().toISOString();
+      queryClient.setQueryData(
+        queryKeys.notifications,
+        previous?.map((item) => (ids.includes(item.id) && !item.read_at ? { ...item, read_at: readAt } : item)),
+      );
+      return { previous };
+    },
+    onError: (_error, _ids, context) => queryClient.setQueryData(queryKeys.notifications, context?.previous),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.notifications }),
+  });
+}
+
+export function useDeleteNotification() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: api.deleteNotification,
+    onMutate: async (id) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.notifications });
+      const previous = queryClient.getQueryData<AppNotification[]>(queryKeys.notifications);
+      queryClient.setQueryData(
+        queryKeys.notifications,
+        previous?.filter((item) => item.id !== id),
+      );
+      return { previous };
+    },
+    onError: (_error, _id, context) => queryClient.setQueryData(queryKeys.notifications, context?.previous),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.notifications }),
+  });
+}
+
+export function useDeletePasskey() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: api.deletePasskey,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.passkeys }),
   });
 }

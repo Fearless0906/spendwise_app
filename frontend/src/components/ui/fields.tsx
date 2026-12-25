@@ -116,7 +116,7 @@ export function TextField({
             className="absolute right-md p-xs"
             hitSlop={6}
           >
-            <Icon name={hidden ? 'visibility' : 'visibility-off'} size={20} color="ink-2" />
+            <Icon name={hidden ? 'visibility' : 'visibility_off'} size={20} color="ink-2" />
           </Pressable>
         )}
       </View>
@@ -153,7 +153,7 @@ export function SelectField({ label, value, options, onChange, placeholder, help
         <Text variant="body-md" numeric className={selected ? 'text-ink' : 'text-ink-2'}>
           {selected ? (renderValue ? renderValue(selected) : selected.label) : (placeholder ?? 'Select')}
         </Text>
-        <Icon name="expand-more" size={20} color="ink-2" />
+        <Icon name="expand_more" size={20} color="ink-2" />
       </Pressable>
       <Sheet visible={open} title={label} onClose={() => setOpen(false)}>
         {options.map((option) => (

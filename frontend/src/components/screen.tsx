@@ -55,7 +55,7 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry: () => 
   const message = error instanceof Error ? error.message : 'Something went wrong';
   return (
     <View className="items-center gap-md rounded-lg border border-line bg-surface p-xl">
-      <Icon name="cloud-off" size={28} color="danger" />
+      <Icon name="cloud_off" size={28} color="danger" />
       <Text variant="title-md">Couldn’t load your data</Text>
       <Text variant="body-sm" className="text-center text-ink-2">
         {message}

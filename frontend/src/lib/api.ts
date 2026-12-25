@@ -3,11 +3,14 @@ import { z } from 'zod';
 import {
   categorySchema,
   exportTemplateSchema,
+  notificationSchema,
   profileSchema,
   transactionSchema,
+  transferSchema,
   walletSchema,
   type Profile,
   type TransactionFormValues,
+  type TransferFormValues,
   type WalletFormValues,
 } from './schemas';
 import { supabase } from './supabase';
@@ -62,7 +65,78 @@ export async function createWallet(values: WalletFormValues) {
 }
 
 export async function deleteWallet(id: string) {
-  unwrap(await supabase.from('wallets').delete().eq('id', id).select('id'));
+  const { error } = await supabase.from('wallets').delete().eq('id', id);
+  if (error?.code === '23503') {
+    throw new Error('This wallet has transfers. Delete them from Recent Transfers first.');
+  }
+  if (error) throw new Error(error.message);
+}
+
+export async function fetchTransfers() {
+  const since = new Date(Date.now() - TRANSACTION_HISTORY_DAYS * 86_400_000).toISOString();
+  const rows = unwrap(
+    await supabase
+      .from('transfers')
+      .select('*')
+      .gte('occurred_at', since)
+      .order('occurred_at', { ascending: false })
+      .limit(500),
+  );
+  return z.array(transferSchema).parse(rows);
+}
+
+export async function createTransfer(values: TransferFormValues) {
+  const row = unwrap(
+    await supabase
+      .from('transfers')
+      .insert({
+        from_wallet_id: values.fromWalletId,
+        to_wallet_id: values.toWalletId,
+        amount: values.amount,
+        note: values.note || null,
+      })
+      .select('*')
+      .single(),
+  );
+  return transferSchema.parse(row);
+}
+
+export async function deleteTransfer(id: string) {
+  unwrap(await supabase.from('transfers').delete().eq('id', id).select('id'));
+}
+
+export async function fetchNotifications() {
+  const rows = unwrap(
+    await supabase.from('notifications').select('*').order('created_at', { ascending: false }).limit(100),
+  );
+  return z.array(notificationSchema).parse(rows);
+}
+
+export async function markNotificationsRead(ids: string[]) {
+  if (ids.length === 0) return;
+  unwrap(
+    await supabase
+      .from('notifications')
+      .update({ read_at: new Date().toISOString() })
+      .in('id', ids)
+      .is('read_at', null)
+      .select('id'),
+  );
+}
+
+export async function deleteNotification(id: string) {
+  unwrap(await supabase.from('notifications').delete().eq('id', id).select('id'));
+}
+
+export async function fetchPasskeys() {
+  const { data, error } = await supabase.auth.passkey.list();
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export async function deletePasskey(passkeyId: string) {
+  const { error } = await supabase.auth.passkey.delete({ passkeyId });
+  if (error) throw new Error(error.message);
 }
 
 export async function fetchCategories() {

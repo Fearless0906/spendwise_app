@@ -7,7 +7,6 @@ import {
   Figtree_700Bold,
   useFonts,
 } from '@expo-google-fonts/figtree';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -17,8 +16,10 @@ import { AppState, Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ToastProvider } from '@/components/toast';
+import { iconFonts } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { envError } from '@/lib/env';
+import { AppLock } from '@/providers/app-lock';
 import { AuthProvider, useAuth } from '@/providers/auth-provider';
 
 SplashScreen.preventAutoHideAsync();
@@ -35,7 +36,7 @@ function RootNavigator() {
     Figtree_500Medium,
     Figtree_600SemiBold,
     Figtree_700Bold,
-    ...MaterialIcons.font,
+    ...iconFonts,
   });
   const ready = fontsLoaded && !isLoading;
 
@@ -46,13 +47,15 @@ function RootNavigator() {
   if (!ready) return null;
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#FFFFFF' } }}>
-      <Stack.Screen name="index" />
-      <Stack.Screen name="sign-in" />
-      <Stack.Screen name="sign-up" />
-      <Stack.Screen name="welcome" options={{ presentation: 'fullScreenModal' }} />
-      <Stack.Screen name="(app)" />
-    </Stack>
+    <AppLock>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#FFFFFF' } }}>
+        <Stack.Screen name="index" />
+        <Stack.Screen name="sign-in" />
+        <Stack.Screen name="sign-up" />
+        <Stack.Screen name="welcome" options={{ presentation: 'fullScreenModal' }} />
+        <Stack.Screen name="(app)" />
+      </Stack>
+    </AppLock>
   );
 }
 

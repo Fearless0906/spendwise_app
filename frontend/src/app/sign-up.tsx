@@ -50,7 +50,7 @@ export default function SignUpScreen() {
       >
         <View className="items-center gap-md">
           <View className="h-14 w-14 items-center justify-center rounded-xl bg-primary shadow-sm">
-            <Icon name="account-balance-wallet" size={28} color="on-primary" />
+            <Icon name="account_balance_wallet" size={28} color="on-primary" filled />
           </View>
           <View className="items-center gap-xs">
             <Text variant="label-md" className="uppercase tracking-wide text-on-primary-soft">
@@ -127,7 +127,7 @@ export default function SignUpScreen() {
               }`}
             >
               <Icon
-                name={message.tone === 'error' ? 'error-outline' : 'mark-email-read'}
+                name={message.tone === 'error' ? 'error_outline' : 'mark_email_read'}
                 size={18}
                 color={message.tone === 'error' ? 'danger' : 'on-primary-soft'}
               />
@@ -136,7 +136,7 @@ export default function SignUpScreen() {
               </Text>
             </View>
           )}
-          <Button label="Create Account" trailingIcon="arrow-forward" loading={formState.isSubmitting} onPress={() => onSubmit()} />
+          <Button label="Create Account" trailingIcon="arrow_forward" loading={formState.isSubmitting} onPress={() => onSubmit()} />
         </View>
 
         <View className="flex-row flex-wrap items-center justify-center">

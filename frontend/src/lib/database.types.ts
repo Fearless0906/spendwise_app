@@ -68,6 +68,61 @@ export type Database = {
         };
         Relationships: [];
       };
+      notifications: {
+        Row: {
+          body: string;
+          created_at: string;
+          dedupe_key: string | null;
+          id: string;
+          kind: Database["public"]["Enums"]["notification_kind"];
+          read_at: string | null;
+          title: string;
+          transaction_id: string | null;
+          transfer_id: string | null;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          body?: string;
+          created_at?: string;
+          dedupe_key?: string | null;
+          id?: string;
+          kind: Database["public"]["Enums"]["notification_kind"];
+          read_at?: string | null;
+          title: string;
+          transaction_id?: string | null;
+          transfer_id?: string | null;
+          user_id: string;
+        };
+        Update: {
+          body?: string;
+          created_at?: string;
+          dedupe_key?: string | null;
+          id?: string;
+          kind?: Database["public"]["Enums"]["notification_kind"];
+          read_at?: string | null;
+          title?: string;
+          transaction_id?: string | null;
+          transfer_id?: string | null;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "notifications_transaction_id_fkey";
+            columns: ["transaction_id"];
+            isOneToOne: false;
+            referencedRelation: "transactions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "notifications_transfer_id_fkey";
+            columns: ["transfer_id"];
+            isOneToOne: false;
+            referencedRelation: "transfers";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       profiles: {
         Row: {
           avatar_url: string | null;
@@ -206,6 +261,69 @@ export type Database = {
           },
         ];
       };
+      transfers: {
+        Row: {
+          amount: number;
+          created_at: string;
+          from_wallet_id: string;
+          id: string;
+          note: string | null;
+          occurred_at: string;
+          to_wallet_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount: number;
+          created_at?: string;
+          from_wallet_id: string;
+          id?: string;
+          note?: string | null;
+          occurred_at?: string;
+          to_wallet_id: string;
+          user_id?: string;
+        };
+        Update: {
+          amount?: number;
+          created_at?: string;
+          from_wallet_id?: string;
+          id?: string;
+          note?: string | null;
+          occurred_at?: string;
+          to_wallet_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "transfers_from_wallet_id_user_id_fkey";
+            columns: ["from_wallet_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "wallet_balances";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "transfers_from_wallet_id_user_id_fkey";
+            columns: ["from_wallet_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "wallets";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "transfers_to_wallet_id_user_id_fkey";
+            columns: ["to_wallet_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "wallet_balances";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "transfers_to_wallet_id_user_id_fkey";
+            columns: ["to_wallet_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "wallets";
+            referencedColumns: ["id", "user_id"];
+          },
+        ];
+      };
       wallets: {
         Row: {
           created_at: string;
@@ -259,6 +377,30 @@ export type Database = {
           user_id: string;
         };
         ComputedFields: never;
+        Insert: {
+          balance?: never;
+          created_at?: string | null;
+          description?: string | null;
+          emoji?: string | null;
+          id?: string | null;
+          kind?: Database["public"]["Enums"]["wallet_kind"] | null;
+          name?: string | null;
+          opening_balance?: number | null;
+          status_label?: string | null;
+          user_id?: string | null;
+        };
+        Update: {
+          balance?: never;
+          created_at?: string | null;
+          description?: string | null;
+          emoji?: string | null;
+          id?: string | null;
+          kind?: Database["public"]["Enums"]["wallet_kind"] | null;
+          name?: string | null;
+          opening_balance?: number | null;
+          status_label?: string | null;
+          user_id?: string | null;
+        };
         Relationships: [];
       };
     };
@@ -291,6 +433,8 @@ export type Database = {
     };
     Enums: {
       category_color: "primary" | "secondary" | "tertiary" | "neutral";
+      notification_kind:
+        "budget_warning" | "budget_exceeded" | "transfer" | "welcome";
       transaction_kind: "expense" | "income";
       transaction_status: "completed" | "pending" | "recurring";
       wallet_kind:
@@ -423,6 +567,12 @@ export const Constants = {
   public: {
     Enums: {
       category_color: ["primary", "secondary", "tertiary", "neutral"],
+      notification_kind: [
+        "budget_warning",
+        "budget_exceeded",
+        "transfer",
+        "welcome",
+      ],
       transaction_kind: ["expense", "income"],
       transaction_status: ["completed", "pending", "recurring"],
       wallet_kind: [

@@ -11,8 +11,17 @@ import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/fields';
 import { Icon } from '@/components/ui/icon';
+import { Checkbox } from '@/components/ui/primitives';
 import { Text } from '@/components/ui/text';
+import {
+  biometricSignInEmail,
+  clearBiometricCredentials,
+  saveBiometricCredentials,
+  unlockBiometricCredentials,
+} from '@/lib/biometrics';
 import { firstName, formatMoney } from '@/lib/format';
+import { passkeysSupported, passkeyUnsupportedReason, signInWithPasskey } from '@/lib/passkeys';
+import { useBiometricSupport } from '@/lib/queries';
 import { signInSchema, type SignInValues } from '@/lib/schemas';
 import { supabase } from '@/lib/supabase';
 import { loadRememberedAccount, useAuth, type RememberedAccount } from '@/providers/auth-provider';
@@ -24,6 +33,10 @@ export default function SignInScreen() {
   const insets = useSafeAreaInsets();
   const [account, setAccount] = useState<RememberedAccount | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
+  const biometrics = useBiometricSupport();
+  const [biometricEmail, setBiometricEmail] = useState<string | null>(null);
+  const [useBiometricsNextTime, setUseBiometricsNextTime] = useState(false);
+  const [quickSignIn, setQuickSignIn] = useState<'biometric' | 'passkey' | null>(null);
 
   const { control, handleSubmit, setValue, getValues, formState } = useForm<SignInValues>({
     resolver: zodResolver(signInSchema),
@@ -37,13 +50,63 @@ export default function SignInScreen() {
     });
   }, [getValues, setValue]);
 
+  useEffect(() => {
+    biometricSignInEmail().then(setBiometricEmail);
+  }, []);
+
   if (session) return <PostAuthRedirect />;
+
+  const biometricLabel = biometrics.data?.label ?? 'Face ID';
+  const canOfferBiometrics = biometrics.data?.available === true;
 
   const onSubmit = handleSubmit(async (values) => {
     setAuthError(null);
     const { error } = await supabase.auth.signInWithPassword(values);
-    if (error) setAuthError(error.message);
+    if (error) return setAuthError(error.message);
+    // Keep the saved credentials current when the enrolled account signs in with a new password.
+    if (canOfferBiometrics && (useBiometricsNextTime || biometricEmail === values.email)) {
+      await saveBiometricCredentials(values);
+    }
   });
+
+  const biometricSignIn = async () => {
+    if (!canOfferBiometrics) return toast.show(biometrics.data?.reason ?? `${biometricLabel} isn’t available`);
+    if (!biometricEmail) {
+      return toast.show(`Sign in with your password once and tick “Use ${biometricLabel}” to turn this on`);
+    }
+    setAuthError(null);
+    setQuickSignIn('biometric');
+    try {
+      const credentials = await unlockBiometricCredentials('Sign in to SpendWise');
+      if (!credentials) return;
+      const { error } = await supabase.auth.signInWithPassword(credentials);
+      if (error) {
+        await clearBiometricCredentials();
+        setBiometricEmail(null);
+        setAuthError(`${biometricLabel} sign-in failed (${error.message}). Sign in with your password to set it up again.`);
+      }
+    } finally {
+      setQuickSignIn(null);
+    }
+  };
+
+  const passkeySignIn = async () => {
+    if (!passkeysSupported()) return toast.show(passkeyUnsupportedReason);
+    setAuthError(null);
+    setQuickSignIn('passkey');
+    try {
+      await signInWithPasskey();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      setAuthError(
+        /cancel|abort|not ?allowed/i.test(message)
+          ? 'Passkey sign-in was cancelled, or no SpendWise passkey is saved on this device.'
+          : `Passkey sign-in failed: ${message}`,
+      );
+    } finally {
+      setQuickSignIn(null);
+    }
+  };
 
   const forgotPassword = async () => {
     const email = signInSchema.shape.email.safeParse(getValues('email'));
@@ -52,8 +115,6 @@ export default function SignInScreen() {
     if (error) setAuthError(error.message);
     else toast.show(`Password reset link sent to ${email.data}`);
   };
-
-  const unavailable = (method: string) => toast.show(`${method} sign-in isn’t available yet — use your password`);
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 bg-surface-2">
@@ -64,7 +125,7 @@ export default function SignInScreen() {
       >
         <View className="items-center gap-md">
           <View className="h-14 w-14 items-center justify-center rounded-xl bg-primary shadow-sm">
-            <Icon name="account-balance-wallet" size={28} color="on-primary" />
+            <Icon name="account_balance_wallet" size={28} color="on-primary" filled />
           </View>
           <View className="items-center gap-xs">
             <Text variant="label-md" className="uppercase tracking-wide text-on-primary-soft">
@@ -91,7 +152,7 @@ export default function SignInScreen() {
                   {account.currency} Account · {formatMoney(account.balance, account.currency)}
                 </Text>
               </View>
-              <Icon name="verified-user" size={20} color="on-primary-soft" />
+              <Icon name="verified_user" size={20} color="on-primary-soft" />
             </View>
           )}
 
@@ -141,15 +202,31 @@ export default function SignInScreen() {
                 />
               )}
             />
+            {canOfferBiometrics && biometricEmail === null && (
+              <Pressable
+                accessible={false}
+                onPress={() => setUseBiometricsNextTime((value) => !value)}
+                className="flex-row items-center gap-sm"
+              >
+                <Checkbox
+                  checked={useBiometricsNextTime}
+                  onChange={setUseBiometricsNextTime}
+                  accessibilityLabel={`Use ${biometricLabel} to sign in next time`}
+                />
+                <Text variant="body-sm" className="flex-1 text-ink-2">
+                  Use {biometricLabel} to sign in next time
+                </Text>
+              </Pressable>
+            )}
             {authError && (
               <View accessibilityRole="alert" className="flex-row items-center gap-sm rounded-md bg-danger/10 px-md py-sm">
-                <Icon name="error-outline" size={18} color="danger" />
+                <Icon name="error_outline" size={18} color="danger" />
                 <Text variant="body-sm" className="flex-1 text-danger">
                   {authError}
                 </Text>
               </View>
             )}
-            <Button label="Sign In" trailingIcon="arrow-forward" loading={formState.isSubmitting} onPress={() => onSubmit()} />
+            <Button label="Sign In" trailingIcon="arrow_forward" loading={formState.isSubmitting} onPress={() => onSubmit()} />
           </View>
 
           <View className="flex-row items-center py-xs">
@@ -161,8 +238,24 @@ export default function SignInScreen() {
           </View>
 
           <View className="flex-row gap-md">
-            <Button label="Face ID" icon="face" variant="secondary" className="flex-1 px-lg" onPress={() => unavailable('Face ID')} />
-            <Button label="Passkey" icon="key" variant="secondary" className="flex-1 px-lg" onPress={() => unavailable('Passkey')} />
+            <Button
+              label={biometricLabel}
+              icon={biometrics.data?.icon ?? 'face'}
+              variant="secondary"
+              className="flex-1 px-lg"
+              loading={quickSignIn === 'biometric'}
+              disabled={quickSignIn !== null}
+              onPress={biometricSignIn}
+            />
+            <Button
+              label="Passkey"
+              icon="passkey"
+              variant="secondary"
+              className="flex-1 px-lg"
+              loading={quickSignIn === 'passkey'}
+              disabled={quickSignIn !== null}
+              onPress={passkeySignIn}
+            />
           </View>
         </View>
 

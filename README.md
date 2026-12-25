@@ -45,6 +45,40 @@ New accounts get a Main Wallet, default categories and export templates automati
    EXPO_PUBLIC_SUPABASE_URL=https://<your-project-ref>.supabase.co
    EXPO_PUBLIC_SUPABASE_ANON_KEY=<anon-or-publishable-key>
    ```
+4. To use passkeys, turn on Authentication → Passkeys and set the WebAuthn relying party: the
+   RP ID is your app's domain (for example `spendwise.app`) and the origins list every web origin
+   that signs in. `supabase/config.jsonc` has the local values (`localhost` / `http://localhost:8081`).
+
+## Sign-in and security
+
+- **Face ID / fingerprint sign-in** (iOS and Android): after a password sign-in with
+  "Use Face ID to sign in next time" ticked, or from Settings, the email and password are stored in
+  the device keychain/keystore with `expo-secure-store` (this device only, only while unlocked) and
+  released only after `expo-local-authentication` succeeds.
+- **Biometric lock**: when "Biometric Lock" is on in Settings, the app locks on launch and whenever
+  it returns from the background until the user authenticates or signs out.
+- **Passkeys** use Supabase Auth's WebAuthn support. They work in the browser as-is. On iOS and
+  Android they need a development build (not Expo Go, because of `react-native-passkey`) and the
+  RP ID domain must trust the app: an `apple-app-site-association` file with `webcredentials` for
+  iOS and `assetlinks.json` for Android, plus the matching associated domain in `app.json`.
+- On web, the biometric options are shown disabled with a note that they need the mobile app.
+
+## Notifications and transfers
+
+- Budget alerts are created by a database trigger when an expense takes the current month's
+  spending past 80% and 100% of the monthly budget (once per month each; months are UTC).
+  Transfers and new accounts also create notifications. Users can read, mark read and dismiss only
+  their own notifications; they cannot insert them.
+- Transfers move money between two of the user's own wallets. Wallet balances in
+  `wallet_balances` include them, so the total stays the same. A wallet that has transfers cannot
+  be deleted until those transfers are deleted.
+
+## Icons
+
+Icons are [Material Symbols](https://fonts.google.com/icons) (Outlined, plus a Filled variant for
+active states), shipped as small font subsets in `frontend/assets/fonts/`. After using a new icon
+name, run `npm run icons` in `frontend/` to regenerate the subsets and
+`src/components/ui/material-symbols.json`; an unknown name fails typecheck.
 
 ## Checks
 

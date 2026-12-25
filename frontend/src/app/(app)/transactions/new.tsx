@@ -209,7 +209,7 @@ export default function AddTransactionScreen() {
           {receipt ? (
             <Button label="Remove" icon="close" variant="secondary" size="sm" onPress={() => setReceipt(null)} />
           ) : (
-            <Button label="Attach" icon="attach-file" variant="secondary" size="sm" onPress={() => pickReceipt('library')} />
+            <Button label="Attach" icon="attach_file" variant="secondary" size="sm" onPress={() => pickReceipt('library')} />
           )}
         </Card>
 
@@ -228,7 +228,7 @@ export default function AddTransactionScreen() {
             </Text>
           )}
           <View className="flex-row items-center gap-sm">
-            <IconButton icon="photo-camera" size={44} accessibilityLabel="Scan receipt with camera" onPress={() => pickReceipt('camera')} />
+            <IconButton icon="photo_camera" size={44} accessibilityLabel="Scan receipt with camera" onPress={() => pickReceipt('camera')} />
             <Button label="Cancel" variant="secondary" className="px-lg" onPress={cancel} />
             <Button
               label="Save Transaction"

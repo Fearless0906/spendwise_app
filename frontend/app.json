@@ -46,6 +46,13 @@
           "photosPermission": "SpendWise needs access to your photos to attach receipts.",
           "cameraPermission": "SpendWise needs camera access to scan receipts."
         }
+      ],
+      "expo-secure-store",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "SpendWise uses Face ID to sign you in and unlock the app."
+        }
       ]
     ],
     "experiments": {

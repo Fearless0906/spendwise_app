@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Pressable, View } from 'react-native';
 
@@ -16,15 +16,32 @@ import { Badge, Checkbox, ListCard } from '@/components/ui/primitives';
 import { ConfirmDialog, Sheet, SheetOption } from '@/components/ui/sheet';
 import { Text } from '@/components/ui/text';
 import { useLedger } from '@/hooks/use-ledger';
-import { cn } from '@/lib/cn';
-import { formatMoney } from '@/lib/format';
 import {
+  authenticate,
+  biometricSignInEmail,
+  clearBiometricCredentials,
+  saveBiometricCredentials,
+} from '@/lib/biometrics';
+import { cn } from '@/lib/cn';
+import { formatDate, formatMoney } from '@/lib/format';
+import { passkeysSupported, passkeyUnsupportedReason, registerPasskey } from '@/lib/passkeys';
+import {
+  queryKeys,
+  useBiometricSupport,
   useCreateExportTemplate,
+  useDeletePasskey,
   useExportTemplates,
+  usePasskeys,
   useToggleExportTemplate,
   useUpdateProfile,
 } from '@/lib/queries';
-import { templateFormSchema, type Profile, type TemplateFormValues } from '@/lib/schemas';
+import {
+  signInSchema,
+  templateFormSchema,
+  type Profile,
+  type TemplateFormValues,
+} from '@/lib/schemas';
+import { supabase } from '@/lib/supabase';
 import { forgetRememberedAccount, useAuth } from '@/providers/auth-provider';
 
 const CURRENCIES = [
@@ -39,10 +56,10 @@ const CURRENCIES = [
 ];
 
 const templateIcons: Record<string, IconName> = {
-  'table-chart': 'table-chart',
+  'table-chart': 'table_chart',
   receipt: 'receipt',
-  'shopping-bag': 'shopping-bag',
-  'credit-card': 'credit-card',
+  'shopping-bag': 'shopping_bag',
+  'credit-card': 'credit_card',
   autorenew: 'autorenew',
   flight: 'flight',
   work: 'work',
@@ -64,6 +81,7 @@ function SettingRow({
   onPress,
   destructive,
   toggle,
+  disabled,
 }: {
   title: string;
   description: string;
@@ -72,9 +90,11 @@ function SettingRow({
   onPress?: () => void;
   destructive?: boolean;
   toggle?: { checked: boolean; onChange: (next: boolean) => void };
+  /** Shown dimmed with its description explaining why; presses still reach onChange/onPress. */
+  disabled?: boolean;
 }) {
   const content = (
-    <View className="flex-row items-center justify-between gap-md px-lg py-md">
+    <View className={cn('flex-row items-center justify-between gap-md px-lg py-md', disabled && 'opacity-50')}>
       <View className="min-w-0 flex-1">
         <Text variant="title-md" className={destructive ? 'text-danger' : 'text-ink'}>
           {title}
@@ -92,7 +112,7 @@ function SettingRow({
               {value}
             </Text>
           )}
-          <Icon name="chevron-right" size={18} color={valueTone === 'soft' ? 'on-primary-soft' : 'ink-2'} />
+          <Icon name="chevron_right" size={18} color={valueTone === 'soft' ? 'on-primary-soft' : 'ink-2'} />
         </View>
       )}
     </View>
@@ -121,7 +141,9 @@ function GroupTitle({ title }: { title: string }) {
   );
 }
 
-type SheetKind = 'currency' | 'wallet' | 'format' | 'template' | null;
+type SheetKind = 'currency' | 'wallet' | 'format' | 'template' | 'biometric' | 'passkeys' | null;
+
+const passwordSchema = signInSchema.pick({ password: true });
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -137,6 +159,23 @@ export default function SettingsScreen() {
   const [sheet, setSheet] = useState<SheetKind>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const biometrics = useBiometricSupport();
+  const biometricLabel = biometrics.data?.label ?? 'Face ID';
+  const biometricsAvailable = biometrics.data?.available === true;
+  const [biometricEmail, setBiometricEmail] = useState<string | null>(null);
+  const canUsePasskeys = passkeysSupported();
+  const passkeys = usePasskeys({ enabled: canUsePasskeys });
+  const deletePasskey = useDeletePasskey();
+  const [addingPasskey, setAddingPasskey] = useState(false);
+
+  useEffect(() => {
+    biometricSignInEmail().then(setBiometricEmail);
+  }, []);
+
+  const passwordForm = useForm<{ password: string }>({
+    resolver: zodResolver(passwordSchema),
+    defaultValues: { password: '' },
+  });
 
   const templateForm = useForm<TemplateFormValues>({
     resolver: zodResolver(templateFormSchema),
@@ -155,6 +194,48 @@ export default function SettingsScreen() {
     setSheet(null);
     toast.show(`Template “${name}” created`);
   });
+
+  const email = session?.user.email ?? '';
+  const biometricSignInOn = biometricsAvailable && biometricEmail !== null && biometricEmail === email;
+
+  const enableBiometricSignIn = passwordForm.handleSubmit(async ({ password }) => {
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) return passwordForm.setError('password', { message: error.message });
+    if (!(await authenticate(`Confirm to use ${biometricLabel} for sign-in`))) return;
+    await saveBiometricCredentials({ email, password });
+    setBiometricEmail(email);
+    passwordForm.reset();
+    setSheet(null);
+    toast.show(`${biometricLabel} sign-in is on`);
+  });
+
+  const setBiometricSignIn = async (on: boolean) => {
+    if (!biometricsAvailable) return toast.show(biometrics.data?.reason ?? `${biometricLabel} isn’t available`);
+    if (on) return setSheet('biometric');
+    await clearBiometricCredentials();
+    setBiometricEmail(null);
+    toast.show(`${biometricLabel} sign-in is off`);
+  };
+
+  const setBiometricLock = async (on: boolean) => {
+    if (!biometricsAvailable) return toast.show(biometrics.data?.reason ?? `${biometricLabel} isn’t available`);
+    if (on && !(await authenticate(`Confirm to turn on ${biometricLabel} lock`))) return;
+    update({ biometric_lock: on }, on ? `SpendWise now locks with ${biometricLabel}` : 'App lock is off');
+  };
+
+  const addPasskey = async () => {
+    setAddingPasskey(true);
+    try {
+      await registerPasskey();
+      await queryClient.invalidateQueries({ queryKey: queryKeys.passkeys });
+      toast.show('Passkey added — use it next time you sign in');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      toast.show(/cancel|abort|not ?allowed/i.test(message) ? 'Passkey setup was cancelled' : message);
+    } finally {
+      setAddingPasskey(false);
+    }
+  };
 
   const header = <TitleAppBar title="Settings" />;
   if (ledger.isLoading || ledger.error || !profile) {
@@ -248,7 +329,7 @@ export default function SettingsScreen() {
             />
             <SettingRow
               title="Monthly Budget Alert"
-              description="Notify when reaching 80% of budget"
+              description="Notify at 80% and 100% of your budget"
               toggle={{ checked: profile.budget_alert, onChange: (budget_alert) => update({ budget_alert }) }}
             />
           </ListCard>
@@ -259,12 +340,31 @@ export default function SettingsScreen() {
           <ListCard>
             <SettingRow
               title="Biometric Lock"
-              description="Require Face ID to open app"
-              toggle={{
-                checked: profile.biometric_lock,
-                onChange: (biometric_lock) =>
-                  update({ biometric_lock }, biometric_lock ? 'Saved — biometric unlock arrives in a future update' : undefined),
-              }}
+              description={
+                biometricsAvailable
+                  ? `Require ${biometricLabel} when SpendWise opens`
+                  : (biometrics.data?.reason ?? 'Checking this device…')
+              }
+              disabled={!biometricsAvailable}
+              toggle={{ checked: biometricsAvailable && profile.biometric_lock, onChange: setBiometricLock }}
+            />
+            <SettingRow
+              title={`${biometricLabel} Sign-In`}
+              description={
+                biometricsAvailable
+                  ? 'Sign in without typing your password'
+                  : (biometrics.data?.reason ?? 'Checking this device…')
+              }
+              disabled={!biometricsAvailable}
+              toggle={{ checked: biometricSignInOn, onChange: setBiometricSignIn }}
+            />
+            <SettingRow
+              title="Passkeys"
+              description={canUsePasskeys ? 'Sign in with this device’s screen lock' : passkeyUnsupportedReason}
+              value={canUsePasskeys ? `${passkeys.data?.length ?? 0} saved` : undefined}
+              valueTone="soft"
+              disabled={!canUsePasskeys}
+              onPress={() => (canUsePasskeys ? setSheet('passkeys') : toast.show(passkeyUnsupportedReason))}
             />
             <SettingRow
               title="Connected Accounts"
@@ -373,6 +473,72 @@ export default function SettingsScreen() {
         <Button label="Save Template" className={cn('mt-sm')} loading={createTemplate.isPending} onPress={() => addTemplate()} />
       </Sheet>
 
+      <Sheet visible={sheet === 'biometric'} title={`${biometricLabel} Sign-In`} onClose={() => setSheet(null)}>
+        <Text variant="body-sm" className="text-ink-2">
+          Confirm your password. It is stored in this device’s secure keychain and only released after {biometricLabel}{' '}
+          succeeds.
+        </Text>
+        <Controller
+          control={passwordForm.control}
+          name="password"
+          render={({ field, fieldState }) => (
+            <TextField
+              label="Password"
+              icon="lock"
+              secureToggle
+              autoComplete="current-password"
+              value={field.value}
+              onChangeText={field.onChange}
+              onBlur={field.onBlur}
+              onSubmitEditing={() => enableBiometricSignIn()}
+              error={fieldState.error?.message}
+              autoFocus
+            />
+          )}
+        />
+        <Button
+          label={`Turn On ${biometricLabel}`}
+          icon={biometrics.data?.icon ?? 'face'}
+          className="mt-sm"
+          loading={passwordForm.formState.isSubmitting}
+          onPress={() => enableBiometricSignIn()}
+        />
+      </Sheet>
+
+      <Sheet visible={sheet === 'passkeys'} title="Passkeys" onClose={() => setSheet(null)}>
+        <Text variant="body-sm" className="text-ink-2">
+          Passkeys let you sign in with your fingerprint, face or screen lock instead of a password.
+        </Text>
+        {(passkeys.data ?? []).map((passkey) => (
+          <View key={passkey.id} className="flex-row items-center gap-md rounded-md border border-line px-lg py-md">
+            <Icon name="passkey" size={20} color="on-primary-soft" />
+            <View className="min-w-0 flex-1">
+              <Text variant="title-md" numberOfLines={1}>
+                {passkey.friendly_name || 'Passkey'}
+              </Text>
+              <Text variant="body-sm" className="text-ink-2">
+                Added {formatDate(passkey.created_at)}
+                {passkey.last_used_at ? ` · last used ${formatDate(passkey.last_used_at)}` : ''}
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Remove ${passkey.friendly_name || 'passkey'}`}
+              onPress={() =>
+                deletePasskey.mutate(passkey.id, {
+                  onSuccess: () => toast.show('Passkey removed'),
+                  onError: (error) => toast.show(error.message),
+                })
+              }
+              hitSlop={8}
+            >
+              <Icon name="delete_outline" size={20} color="ink-2" />
+            </Pressable>
+          </View>
+        ))}
+        <Button label="Add a Passkey" icon="add" className="mt-sm" loading={addingPasskey} onPress={addPasskey} />
+      </Sheet>
+
       <ConfirmDialog
         visible={confirmClear}
         title="Clear cached data?"
@@ -391,7 +557,9 @@ export default function SettingsScreen() {
       <ConfirmDialog
         visible={confirmSignOut}
         title="Sign out?"
-        message="You’ll need your email and password to sign back in."
+        message={`Sign back in with your password${biometricSignInOn ? ` or ${biometricLabel}` : ''}${
+          (passkeys.data?.length ?? 0) > 0 ? ' or a passkey' : ''
+        }.`}
         confirmLabel="Sign Out"
         onCancel={() => setConfirmSignOut(false)}
         onConfirm={async () => {
