@@ -1,11 +1,14 @@
 import { Image, View } from 'react-native';
 
 import { initials } from '@/lib/format';
+import { useReceiptUrl } from '@/lib/queries';
 
 import { Text } from './ui/text';
 
 /** Profile photo when set; otherwise initials on the soft brand tint. */
-export function Avatar({ name, uri, size = 40 }: { name: string; uri?: string | null; size?: number }) {
+export function Avatar({ name, path, size = 40 }: { name: string; path?: string | null; size?: number }) {
+  // Photos are private, so the stored path is exchanged for a short-lived signed link.
+  const { data: uri } = useReceiptUrl(path);
   if (uri) {
     return (
       <Image

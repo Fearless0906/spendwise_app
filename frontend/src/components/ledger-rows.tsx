@@ -1,6 +1,6 @@
 import { Pressable, View } from 'react-native';
 
-import { formatDate, formatMoney } from '@/lib/format';
+import { formatMoney, formatShortDate } from '@/lib/format';
 import type { Category, Transaction, Wallet } from '@/lib/schemas';
 
 import { Badge, EmojiAvatar } from './ui/primitives';
@@ -42,10 +42,10 @@ export function TransactionRow({
             <Text variant="title-md" numberOfLines={1} className="shrink">
               {tx.merchant}
             </Text>
-            <Badge label={badge.label} tone={badge.tone} />
+            {tx.status !== 'completed' && <Badge label={badge.label} tone={badge.tone} />}
           </View>
           <Text variant="body-sm" numeric numberOfLines={1} className="text-ink-2">
-            {[category?.name ?? 'Uncategorized', formatDate(tx.occurred_at), wallet?.name].filter(Boolean).join(' · ')}
+            {[category?.name ?? 'Uncategorized', formatShortDate(tx.occurred_at), wallet?.name].filter(Boolean).join(' · ')}
           </Text>
         </View>
       </View>

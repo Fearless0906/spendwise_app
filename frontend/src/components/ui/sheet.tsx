@@ -1,5 +1,7 @@
-import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { useTheme } from '@/providers/theme-provider';
 
 import { Icon } from './icon';
 import { Text } from './text';
@@ -14,12 +16,14 @@ type SheetProps = {
 /** Bottom modal sheet (24px top radius per the Breeze spec). */
 export function Sheet({ visible, title, onClose, children }: SheetProps) {
   const insets = useSafeAreaInsets();
+  // Modals render outside the app's root view on web, so they set the theme variables again.
+  const theme = useTheme();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View className="flex-1 justify-end">
-        <Pressable accessibilityLabel="Close" className="absolute inset-0 bg-inverse/40" onPress={onClose} />
+      <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} className="flex-1 justify-end" style={theme.vars}>
+        <Pressable accessibilityLabel="Close" className="absolute inset-0 bg-black/50" onPress={onClose} />
         <View
-          className="mx-auto w-full max-w-md rounded-t-xl bg-surface"
+          className="w-full rounded-t-xl bg-surface"
           style={{ paddingBottom: Math.max(insets.bottom, 16), maxHeight: '80%' }}
         >
           <View className="flex-row items-center justify-between border-b border-line px-page-margin py-md">
@@ -28,9 +32,11 @@ export function Sheet({ visible, title, onClose, children }: SheetProps) {
               <Icon name="close" size={22} color="ink-2" />
             </Pressable>
           </View>
-          <ScrollView contentContainerClassName="px-page-margin py-md gap-sm">{children}</ScrollView>
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerClassName="px-page-margin py-md gap-sm" keyboardShouldPersistTaps="handled">
+            {children}
+          </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -86,10 +92,11 @@ type ConfirmProps = {
 
 /** Cross-platform confirm dialog (react-native-web's Alert can't show buttons). */
 export function ConfirmDialog({ visible, title, message, confirmLabel, destructive, loading, onConfirm, onCancel }: ConfirmProps) {
+  const theme = useTheme();
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
-      <View className="flex-1 items-center justify-center px-page-margin">
-        <Pressable accessibilityLabel="Dismiss" className="absolute inset-0 bg-inverse/40" onPress={onCancel} />
+      <View className="flex-1 items-center justify-center px-page-margin" style={theme.vars}>
+        <Pressable accessibilityLabel="Dismiss" className="absolute inset-0 bg-black/50" onPress={onCancel} />
         <View className="w-full max-w-sm gap-lg rounded-xl bg-surface p-xl">
           <View className="gap-xs">
             <Text variant="title-lg">{title}</Text>

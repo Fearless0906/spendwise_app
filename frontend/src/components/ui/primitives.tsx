@@ -1,5 +1,6 @@
 import { Pressable, ScrollView, View, type ViewProps } from 'react-native';
 
+import { useEntrance } from '@/hooks/use-entrance';
 import { cn } from '@/lib/cn';
 
 import { Icon } from './icon';
@@ -88,7 +89,8 @@ export function ProgressBar({
   tone?: 'primary' | 'secondary' | 'tertiary' | 'danger';
   height?: number;
 }) {
-  const pct = Math.max(0, Math.min(1, value)) * 100;
+  const progress = useEntrance(value);
+  const pct = Math.max(0, Math.min(1, value)) * progress * 100;
   const fill = { primary: 'bg-primary', secondary: 'bg-secondary', tertiary: 'bg-tertiary', danger: 'bg-danger' }[tone];
   return (
     <View className="w-full overflow-hidden rounded-full bg-surface-2" style={{ height }}>

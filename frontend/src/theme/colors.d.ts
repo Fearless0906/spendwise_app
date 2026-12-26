@@ -23,3 +23,6 @@ export declare const colors: {
   danger: string;
   'on-danger': string;
 };
+
+/** Same names as `colors`, for dark mode. */
+export declare const darkColors: typeof colors;

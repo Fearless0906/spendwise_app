@@ -1,12 +1,12 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GreetingAppBar } from '@/components/app-bar';
 import { TransactionRow, WalletRow } from '@/components/ledger-rows';
-import { ErrorState, LoadingState, Screen, TAB_BAR_HEIGHT } from '@/components/screen';
-import { Fab, LinkButton } from '@/components/ui/button';
+import { ErrorState, LoadingState, Screen } from '@/components/screen';
+import { AnimatedNumber } from '@/components/ui/animated-number';
+import { LinkButton } from '@/components/ui/button';
 import { ProgressRing, Sparkline } from '@/components/ui/charts';
 import { Badge, Card, Chip, ChipRow, Dot, EmptyState, ListCard, ProgressBar, SectionHeader } from '@/components/ui/primitives';
 import { Text } from '@/components/ui/text';
@@ -24,7 +24,7 @@ import {
   total,
 } from '@/lib/stats';
 import { useAuth, saveRememberedAccount } from '@/providers/auth-provider';
-import { colors } from '@/theme/colors';
+import { useColors } from '@/providers/theme-provider';
 
 const rankTones = ['primary', 'secondary', 'tertiary'] as const;
 
@@ -36,8 +36,8 @@ function greetingFor(date = new Date()) {
 }
 
 export default function DashboardScreen() {
+  const colors = useColors();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { session } = useAuth();
   const ledger = useLedger();
   const { profile, wallets, categories, transactions, currency, totalBalance, lookups } = ledger;
@@ -112,19 +112,19 @@ export default function DashboardScreen() {
     return items.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 4);
   }, [transactions, transfers.data, lookups]);
 
-  const header = <GreetingAppBar name={name} greeting={greetingFor()} onAvatarPress={() => router.navigate('/settings')} />;
+  const header = <GreetingAppBar name={name} avatarPath={profile?.avatar_url} greeting={greetingFor()} onAvatarPress={() => router.navigate('/settings')} />;
 
   if (ledger.isLoading || ledger.error) {
     return (
       <Screen header={header}>
-        {ledger.error ? <ErrorState error={ledger.error} onRetry={ledger.refetch} /> : <LoadingState />}
+        {ledger.error ? <ErrorState error={ledger.error} onRetry={ledger.refetch} /> : <LoadingState layout="dashboard" />}
       </Screen>
     );
   }
 
   return (
     <View className="flex-1">
-      <Screen header={header} bottomSpace="tabs-fab" refreshing={ledger.isRefetching} onRefresh={ledger.refetch}>
+      <Screen header={header} refreshing={ledger.isRefetching} onRefresh={ledger.refetch}>
         <View accessibilityLabel="Category filter">
           <ChipRow>
             <Chip label="All Categories" selected={!categoryFilter} onPress={() => setCategoryFilter(null)} />
@@ -147,15 +147,11 @@ export default function DashboardScreen() {
               </Text>
               <Badge label={formatPercent(stats.balanceChange, { signed: true })} tone="soft" />
             </View>
+            <AnimatedNumber variant="display-lg-mobile" numberOfLines={1} adjustsFontSizeToFit value={totalBalance} format={(v) => formatMoney(v, currency)} />
             <View className="flex-row items-end justify-between gap-md">
-              <View className="flex-1">
-                <Text variant="display-lg-mobile" numeric>
-                  {formatMoney(totalBalance, currency)}
-                </Text>
-                <Text variant="body-sm" numeric className="text-ink-2">
-                  vs last month · {formatMoney(stats.goal, currency)} goal
-                </Text>
-              </View>
+              <Text variant="body-sm" numeric className="flex-1 text-ink-2">
+                vs last month · {formatMoney(stats.goal, currency)} goal
+              </Text>
               <Sparkline values={stats.balanceLine} color={colors.primary} width={80} height={36} strokeWidth={2.5} />
             </View>
             <View className="gap-xs pt-xs">
@@ -183,9 +179,7 @@ export default function DashboardScreen() {
                 />
               </View>
               <View>
-                <Text variant="title-lg" numeric>
-                  {formatMoney(stats.budget, currency)}
-                </Text>
+                <AnimatedNumber variant="title-lg" numberOfLines={1} adjustsFontSizeToFit value={stats.budget} format={(v) => formatMoney(v, currency)} />
                 <Text variant="body-sm" numeric className="text-ink-2">
                   {daysLeftInMonth()} days left
                 </Text>
@@ -207,9 +201,7 @@ export default function DashboardScreen() {
                 <Badge label={formatPercent(stats.spentChange, { signed: true })} tone={stats.spentChange > 0 ? 'warning' : 'soft'} />
               </View>
               <View>
-                <Text variant="title-lg" numeric>
-                  {formatMoney(stats.spent, currency)}
-                </Text>
+                <AnimatedNumber variant="title-lg" numberOfLines={1} adjustsFontSizeToFit value={stats.spent} format={(v) => formatMoney(v, currency)} />
                 <Text variant="body-sm" className="text-ink-2">
                   vs last month
                 </Text>
@@ -239,9 +231,7 @@ export default function DashboardScreen() {
             <ProgressRing value={stats.budgetUsed} label="used" />
             <View className="min-w-0 flex-1 gap-sm">
               <View>
-                <Text variant="headline-md" numeric>
-                  {formatMoney(stats.spent, currency)}
-                </Text>
+                <AnimatedNumber variant="headline-md" numberOfLines={1} adjustsFontSizeToFit value={stats.spent} format={(v) => formatMoney(v, currency)} />
                 <Text variant="body-sm" numeric className="text-ink-2">
                   {Math.round(stats.budgetUsed * 100)}% of {formatMoney(stats.budget, currency)} budget used
                 </Text>
@@ -292,7 +282,7 @@ export default function DashboardScreen() {
           />
           {stats.recent.length === 0 ? (
             <Card>
-              <EmptyState icon="receipt_long" title="No transactions yet" body="Tap Add Expense to log your first purchase." />
+              <EmptyState icon="receipt_long" title="No transactions yet" body="Tap the + button to log your first purchase." />
             </Card>
           ) : (
             <ListCard>
@@ -337,7 +327,6 @@ export default function DashboardScreen() {
           </View>
         )}
       </Screen>
-      <Fab label="Add Expense" icon="add" onPress={() => router.navigate('/transactions/new')} bottom={TAB_BAR_HEIGHT + insets.bottom + 16} />
     </View>
   );
 }

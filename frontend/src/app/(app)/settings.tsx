@@ -1,9 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
+import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, Switch, View } from 'react-native';
 
 import { TitleAppBar } from '@/components/app-bar';
 import { Avatar } from '@/components/avatar';
@@ -16,6 +17,7 @@ import { Badge, Checkbox, ListCard } from '@/components/ui/primitives';
 import { ConfirmDialog, Sheet, SheetOption } from '@/components/ui/sheet';
 import { Text } from '@/components/ui/text';
 import { useLedger } from '@/hooks/use-ledger';
+import { withoutAppLock } from '@/lib/app-lock-pause';
 import {
   authenticate,
   biometricSignInEmail,
@@ -32,6 +34,7 @@ import {
   useDeletePasskey,
   useExportTemplates,
   usePasskeys,
+  useSetAvatar,
   useToggleExportTemplate,
   useUpdateProfile,
 } from '@/lib/queries';
@@ -43,6 +46,7 @@ import {
 } from '@/lib/schemas';
 import { supabase } from '@/lib/supabase';
 import { forgetRememberedAccount, useAuth } from '@/providers/auth-provider';
+import { useColors, useTheme } from '@/providers/theme-provider';
 
 const CURRENCIES = [
   { code: 'USD', label: 'US Dollar' },
@@ -93,6 +97,7 @@ function SettingRow({
   /** Shown dimmed with its description explaining why; presses still reach onChange/onPress. */
   disabled?: boolean;
 }) {
+  const colors = useColors();
   const content = (
     <View className={cn('flex-row items-center justify-between gap-md px-lg py-md', disabled && 'opacity-50')}>
       <View className="min-w-0 flex-1">
@@ -104,11 +109,19 @@ function SettingRow({
         </Text>
       </View>
       {toggle ? (
-        <Checkbox checked={toggle.checked} onChange={toggle.onChange} accessibilityLabel={title} />
+        <Switch
+          value={toggle.checked}
+          onValueChange={toggle.onChange}
+          accessibilityLabel={title}
+          trackColor={{ false: colors.line, true: colors.primary }}
+          thumbColor="#FFFFFF"
+          // react-native-web colours the "on" thumb teal unless told otherwise.
+          {...{ activeThumbColor: '#FFFFFF' }}
+        />
       ) : (
-        <View className="flex-row items-center gap-xs">
+        <View className="max-w-[45%] flex-row items-center gap-xs">
           {value && (
-            <Text variant="label-md" className={valueTone === 'soft' ? 'text-on-primary-soft' : 'text-ink'}>
+            <Text variant="label-md" numberOfLines={1} className={cn('shrink', valueTone === 'soft' ? 'text-on-primary-soft' : 'text-ink')}>
               {value}
             </Text>
           )}
@@ -117,13 +130,7 @@ function SettingRow({
       )}
     </View>
   );
-  if (toggle) {
-    return (
-      <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: toggle.checked }} onPress={() => toggle.onChange(!toggle.checked)}>
-        {content}
-      </Pressable>
-    );
-  }
+  // The switch is the only control on a toggle row, so one tap can't fire twice.
   return onPress ? (
     <Pressable accessibilityRole="button" onPress={onPress} className="active:bg-surface-2/60">
       {content}
@@ -146,16 +153,19 @@ type SheetKind = 'currency' | 'wallet' | 'format' | 'template' | 'biometric' | '
 const passwordSchema = signInSchema.pick({ password: true });
 
 export default function SettingsScreen() {
+  const colors = useColors();
   const router = useRouter();
+  const theme = useTheme();
   const toast = useToast();
   const queryClient = useQueryClient();
   const { session, signOut } = useAuth();
   const ledger = useLedger();
-  const { profile, wallets, transactions, totalBalance, currency, lookups } = ledger;
+  const { profile, wallets, transactions, currency, lookups } = ledger;
   const templates = useExportTemplates();
   const toggleTemplate = useToggleExportTemplate();
   const createTemplate = useCreateExportTemplate();
   const updateProfile = useUpdateProfile();
+  const setAvatar = useSetAvatar();
   const [sheet, setSheet] = useState<SheetKind>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
@@ -189,11 +199,40 @@ export default function SettingsScreen() {
     });
 
   const addTemplate = templateForm.handleSubmit(async ({ name }) => {
-    await createTemplate.mutateAsync(name);
-    templateForm.reset();
+    try {
+      await createTemplate.mutateAsync(name);
+      templateForm.reset();
+      toast.show(`Template “${name}” created`);
+    } catch (error) {
+      toast.show(error instanceof Error ? error.message : 'Could not create the template');
+    }
+    // Toasts render beneath modals on native, so close the sheet either way.
     setSheet(null);
-    toast.show(`Template “${name}” created`);
   });
+
+  const saveAvatar = (photo: Parameters<typeof setAvatar.mutate>[0]) =>
+    setAvatar.mutate(photo, {
+      onSuccess: () => toast.show(photo ? 'Profile picture updated' : 'Profile picture removed'),
+      onError: (error) => toast.show(error.message),
+    });
+
+  const pickAvatar = async () => {
+    const result = await withoutAppLock(() =>
+      ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.6,
+      }),
+    );
+    const asset = result.canceled ? null : result.assets[0];
+    if (!asset) return;
+    saveAvatar({
+      uri: asset.uri,
+      mimeType: asset.mimeType ?? 'image/jpeg',
+      fileName: asset.fileName ?? 'avatar.jpg',
+    });
+  };
 
   const email = session?.user.email ?? '';
   const biometricSignInOn = biometricsAvailable && biometricEmail !== null && biometricEmail === email;
@@ -231,6 +270,7 @@ export default function SettingsScreen() {
       toast.show('Passkey added — use it next time you sign in');
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
+      setSheet(null);
       toast.show(/cancel|abort|not ?allowed/i.test(message) ? 'Passkey setup was cancelled' : message);
     } finally {
       setAddingPasskey(false);
@@ -241,7 +281,7 @@ export default function SettingsScreen() {
   if (ledger.isLoading || ledger.error || !profile) {
     return (
       <Screen header={header}>
-        {ledger.error ? <ErrorState error={ledger.error} onRetry={ledger.refetch} /> : <LoadingState />}
+        {ledger.error ? <ErrorState error={ledger.error} onRetry={ledger.refetch} /> : <LoadingState layout="settings" />}
       </Screen>
     );
   }
@@ -255,14 +295,35 @@ export default function SettingsScreen() {
     <Screen header={header}>
       <View className="flex-row items-center justify-between gap-md rounded-lg border border-line bg-surface p-lg">
         <View className="min-w-0 flex-1 flex-row items-center gap-md">
-          <Avatar name={name} uri={profile.avatar_url} size={48} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Change profile picture"
+            disabled={setAvatar.isPending}
+            onPress={pickAvatar}
+          >
+            <Avatar name={name} path={profile.avatar_url} size={64} />
+            <View className="absolute -bottom-1 -right-1 h-7 w-7 items-center justify-center rounded-full border-2 border-surface bg-primary">
+              {setAvatar.isPending ? (
+                <ActivityIndicator size="small" color={colors['on-primary']} />
+              ) : (
+                <Icon name="photo_camera" size={14} color="on-primary" />
+              )}
+            </View>
+          </Pressable>
           <View className="min-w-0 flex-1">
             <Text variant="title-lg" numberOfLines={1}>
               {name}
             </Text>
             <Text variant="body-sm" numeric numberOfLines={1} className="text-ink-2">
-              {session?.user.email} · {formatMoney(totalBalance, currency)}
+              {session?.user.email}
             </Text>
+            {profile.avatar_url && !setAvatar.isPending && (
+              <Pressable accessibilityRole="button" onPress={() => saveAvatar(null)} hitSlop={8}>
+                <Text variant="label-sm" className="pt-xs text-danger">
+                  Remove photo
+                </Text>
+              </Pressable>
+            )}
           </View>
         </View>
         <Pressable
@@ -276,8 +337,10 @@ export default function SettingsScreen() {
 
       <View className="gap-md">
         <View className="flex-row items-center justify-between">
-          <View className="flex-row items-center gap-sm">
-            <Text variant="title-lg">Saved Export Templates</Text>
+          <View className="min-w-0 flex-1 flex-row items-center gap-sm">
+            <Text variant="title-lg" numberOfLines={1} className="shrink">
+              Export Templates
+            </Text>
             <Badge label={String(templates.data?.length ?? 0)} />
           </View>
           <Button label="New Template" icon="add" variant="soft" size="sm" onPress={() => setSheet('template')} />
@@ -315,6 +378,11 @@ export default function SettingsScreen() {
         <View className="gap-sm">
           <GroupTitle title="Preferences" />
           <ListCard>
+            <SettingRow
+              title="Dark Mode"
+              description="Easier on the eyes at night"
+              toggle={{ checked: theme.dark, onChange: theme.setDark }}
+            />
             <SettingRow
               title="Currency"
               description="Default currency for SpendWise"

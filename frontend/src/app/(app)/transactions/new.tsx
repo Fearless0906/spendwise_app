@@ -11,10 +11,11 @@ import { useToast } from '@/components/toast';
 import { Button, IconButton } from '@/components/ui/button';
 import { SelectField, TextField } from '@/components/ui/fields';
 import { Icon } from '@/components/ui/icon';
-import { Badge, Card } from '@/components/ui/primitives';
+import { Card } from '@/components/ui/primitives';
 import { Text } from '@/components/ui/text';
 import { useLedger } from '@/hooks/use-ledger';
 import type { NewTransaction } from '@/lib/api';
+import { withoutAppLock } from '@/lib/app-lock-pause';
 import { currencySymbol, formatMoney } from '@/lib/format';
 import { useCreateTransaction } from '@/lib/queries';
 import { transactionFormSchema, type TransactionFormInput, type TransactionFormValues } from '@/lib/schemas';
@@ -72,13 +73,14 @@ export default function AddTransactionScreen() {
   const pickReceipt = async (source: 'library' | 'camera') => {
     const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.7 };
     if (source === 'camera' && Platform.OS !== 'web') {
-      const permission = await ImagePicker.requestCameraPermissionsAsync();
+      const permission = await withoutAppLock(() => ImagePicker.requestCameraPermissionsAsync());
       if (!permission.granted) return toast.show('Camera permission is needed to scan receipts');
     }
-    const result =
+    const result = await withoutAppLock(() =>
       source === 'camera' && Platform.OS !== 'web'
-        ? await ImagePicker.launchCameraAsync(options)
-        : await ImagePicker.launchImageLibraryAsync(options);
+        ? ImagePicker.launchCameraAsync(options)
+        : ImagePicker.launchImageLibraryAsync(options),
+    );
     const asset = result.canceled ? null : result.assets[0];
     if (!asset) return;
     setReceipt({
@@ -86,6 +88,18 @@ export default function AddTransactionScreen() {
       mimeType: asset.mimeType ?? 'image/jpeg',
       fileName: asset.fileName ?? `receipt_${Date.now()}.jpg`,
     });
+  };
+
+  // The screen stays mounted between visits, so restore the default choices, not just blanks.
+  const resetForm = () => {
+    reset({
+      amount: '',
+      merchant: '',
+      walletId: profile?.default_wallet_id ?? wallets[0]?.id ?? '',
+      categoryId: categories.find((c) => !c.is_income)?.id ?? '',
+    });
+    setReceipt(null);
+    setSubmitError(null);
   };
 
   const onSubmit = handleSubmit(async (values) => {
@@ -98,16 +112,19 @@ export default function AddTransactionScreen() {
         receipt,
       });
       toast.show(`Saved ${tx.merchant} · ${formatMoney(tx.amount, currency)}`);
-      reset();
-      setReceipt(null);
+      resetForm();
       router.navigate('/dashboard');
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : 'Could not save the transaction');
     }
   });
 
-  const cancel = () => (router.canGoBack() ? router.back() : router.navigate('/dashboard'));
-  const header = <BackAppBar title="Add Transaction" onBack={cancel} addActive />;
+  const cancel = () => {
+    resetForm();
+    if (router.canGoBack()) router.back();
+    else router.navigate('/dashboard');
+  };
+  const header = <BackAppBar title="Add Transaction" onBack={cancel} />;
 
   if (ledger.isLoading || ledger.error) {
     return (
@@ -121,10 +138,7 @@ export default function AddTransactionScreen() {
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1">
       <Screen header={header} contentClassName="gap-xl">
         <View className="gap-lg rounded-xl border border-line bg-surface p-xl">
-          <View className="flex-row items-center justify-between gap-sm">
-            <Text variant="title-lg">New Transaction</Text>
-            <Badge label={`Balance: ${formatMoney(totalBalance, currency)}`} />
-          </View>
+          <Text variant="title-lg">New Transaction</Text>
 
           <Controller
             control={control}

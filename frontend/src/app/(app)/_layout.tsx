@@ -2,13 +2,15 @@ import { Redirect, Tabs } from 'expo-router';
 
 import { TabBar } from '@/components/tab-bar';
 import { useAuth } from '@/providers/auth-provider';
+import { useColors } from '@/providers/theme-provider';
 
 export default function AppLayout() {
   const { session } = useAuth();
+  const colors = useColors();
   if (!session) return <Redirect href="/sign-in" />;
 
   return (
-    <Tabs tabBar={() => <TabBar />} backBehavior="history" screenOptions={{ headerShown: false }}>
+    <Tabs tabBar={() => <TabBar />} backBehavior="history" screenOptions={{ headerShown: false, animation: 'shift', sceneStyle: { backgroundColor: colors.background } }}>
       <Tabs.Screen name="dashboard" />
       <Tabs.Screen name="history" />
       <Tabs.Screen name="reports" />

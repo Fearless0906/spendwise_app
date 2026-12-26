@@ -11,6 +11,8 @@ export const supabase = createClient<Database>(
   {
     auth: {
       ...(Platform.OS !== 'web' ? { storage: AsyncStorage } : {}),
+      // Email links carry a one-time code that only the device that asked for it can use.
+      flowType: 'pkce',
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: Platform.OS === 'web',

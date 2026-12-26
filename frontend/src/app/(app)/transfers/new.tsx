@@ -36,12 +36,20 @@ export default function NewTransferScreen() {
   });
   const [fromWalletId, toWalletId, amountInput] = useWatch({ control, name: ['fromWalletId', 'toWalletId', 'amount'] });
 
+  const defaultFromId = (wallets.find((w) => w.id === profile?.default_wallet_id) ?? wallets[0])?.id ?? '';
+  const defaultToId = wallets.find((w) => w.id !== defaultFromId)?.id ?? '';
+
   useEffect(() => {
-    if (getValues('fromWalletId') || wallets.length < 2) return;
-    const from = wallets.find((w) => w.id === profile?.default_wallet_id) ?? wallets[0]!;
-    setValue('fromWalletId', from.id);
-    setValue('toWalletId', wallets.find((w) => w.id !== from.id)!.id);
-  }, [wallets, profile?.default_wallet_id, getValues, setValue]);
+    if (getValues('fromWalletId') || !defaultToId) return;
+    setValue('fromWalletId', defaultFromId);
+    setValue('toWalletId', defaultToId);
+  }, [defaultFromId, defaultToId, getValues, setValue]);
+
+  // The screen stays mounted between visits, so restore the default wallets, not just blanks.
+  const resetForm = () => {
+    reset({ amount: '', note: '', fromWalletId: defaultFromId, toWalletId: defaultToId });
+    setSubmitError(null);
+  };
 
   const walletOptions = useMemo(
     () =>
@@ -63,14 +71,18 @@ export default function NewTransferScreen() {
     try {
       await createTransfer.mutateAsync(values);
       toast.show(`Moved ${formatMoney(values.amount, currency)} to ${to?.name ?? 'wallet'}`);
-      reset();
+      resetForm();
       router.navigate('/wallets');
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : 'Could not save the transfer');
     }
   });
 
-  const cancel = () => (router.canGoBack() ? router.back() : router.navigate('/wallets'));
+  const cancel = () => {
+    resetForm();
+    if (router.canGoBack()) router.back();
+    else router.navigate('/wallets');
+  };
   const header = <BackAppBar title="Transfer Money" onBack={cancel} />;
 
   if (ledger.isLoading || ledger.error) {

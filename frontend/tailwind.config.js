@@ -9,7 +9,8 @@ module.exports = {
   darkMode: 'class',
   theme: {
     extend: {
-      colors,
+      // Each name reads a variable set by ThemeProvider, so the same classes work in both modes.
+      colors: Object.fromEntries(Object.keys(colors).map((name) => [name, `rgb(var(--color-${name}) / <alpha-value>)`])),
       borderRadius: {
         sm: '8px',
         DEFAULT: '12px',

@@ -1,20 +1,24 @@
-import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-native';
+import { RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { cn } from '@/lib/cn';
-import { colors } from '@/theme/colors';
 
 import { Button } from './ui/button';
+import { ScreenSkeleton, type SkeletonLayout } from './ui/skeleton';
 import { Icon } from './ui/icon';
 import { Text } from './ui/text';
+import { useColors } from '@/providers/theme-provider';
 
+/** Height of the docked tab bar above the safe area. */
 export const TAB_BAR_HEIGHT = 64;
+/** How far the active tab's circle rises above the bar. */
+export const TAB_BAR_LIFT = 24;
 
 type ScreenProps = {
   header: React.ReactNode;
   children: React.ReactNode;
-  /** Extra room at the bottom for the tab bar (and a floating button). */
-  bottomSpace?: 'tabs' | 'tabs-fab' | 'none';
+  /** Extra room at the bottom for the tab bar. */
+  bottomSpace?: 'tabs' | 'none';
   refreshing?: boolean;
   onRefresh?: () => void;
   contentClassName?: string;
@@ -22,12 +26,13 @@ type ScreenProps = {
 };
 
 export function Screen({ header, children, bottomSpace = 'tabs', refreshing, onRefresh, contentClassName, footer }: ScreenProps) {
+  const colors = useColors();
   const insets = useSafeAreaInsets();
-  const bottom = bottomSpace === 'none' ? 24 : TAB_BAR_HEIGHT + insets.bottom + (bottomSpace === 'tabs-fab' ? 88 : 24);
+  const bottom = bottomSpace === 'none' ? 24 : TAB_BAR_HEIGHT + TAB_BAR_LIFT + insets.bottom + 16;
   return (
     <View className="flex-1 bg-background">
       {header}
-      <ScrollView
+      <ScrollView showsVerticalScrollIndicator={false}
         className="flex-1"
         contentContainerClassName={cn('px-page-margin py-lg gap-2xl', contentClassName)}
         contentContainerStyle={{ paddingBottom: bottom }}
@@ -43,12 +48,8 @@ export function Screen({ header, children, bottomSpace = 'tabs', refreshing, onR
   );
 }
 
-export function LoadingState() {
-  return (
-    <View className="items-center justify-center py-3xl">
-      <ActivityIndicator color={colors.primary} />
-    </View>
-  );
+export function LoadingState({ layout = 'list' }: { layout?: SkeletonLayout }) {
+  return <ScreenSkeleton layout={layout} />;
 }
 
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry: () => void }) {

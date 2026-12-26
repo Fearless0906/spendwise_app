@@ -1,4 +1,7 @@
-/** Shared by tailwind.config.js and components that need raw hex values (SVG, icons). */
+/**
+ * Light and dark palettes. tailwind.config.js turns the names into classes backed by CSS
+ * variables; components that need raw values (SVG, icons) read them with `useColors()`.
+ */
 const colors = {
   primary: '#00A24E',
   'on-primary': '#262626',
@@ -25,4 +28,26 @@ const colors = {
   'on-danger': '#FFFFFF',
 };
 
-module.exports = { colors };
+/** Same brand green; surfaces go dark and text light. */
+const darkColors = {
+  ...colors,
+  'on-primary': '#0B1F14',
+  'primary-soft': '#123D27',
+  'on-primary-soft': '#7EE2A0',
+  secondary: '#9C94EA',
+  background: '#0F1113',
+  surface: '#171A1D',
+  'surface-2': '#22262A',
+  'on-surface': '#ECEEF0',
+  ink: '#ECEEF0',
+  'ink-2': '#A0A5AB',
+  line: '#2E3338',
+  inverse: '#ECEEF0',
+  'on-inverse': '#181A1C',
+  success: '#3CC170',
+  warning: '#E8A33A',
+  danger: '#F0666B',
+  'on-danger': '#1A0B0C',
+};
+
+module.exports = { colors, darkColors };
