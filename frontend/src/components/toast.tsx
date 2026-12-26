@@ -2,9 +2,9 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { Animated, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors } from '@/theme/colors';
 
 import { Text } from './ui/text';
+import { useColors } from '@/providers/theme-provider';
 
 type ToastContextValue = { show: (message: string) => void };
 
@@ -14,6 +14,7 @@ export const useToast = () => useContext(ToastContext);
 
 /** Inverse pill toast shown above the tab bar (Reports "CSV report ready…" pattern). */
 export function ToastProvider({ children }: { children: React.ReactNode }) {
+  const colors = useColors();
   const [message, setMessage] = useState<string | null>(null);
   const [opacity] = useState(() => new Animated.Value(0));
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -39,7 +40,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     <ToastContext.Provider value={{ show }}>
       {children}
       {message && (
-        <View pointerEvents="none" className="absolute inset-x-0 items-center px-page-margin" style={{ bottom: insets.bottom + 136 }}>
+        <View pointerEvents="none" className="absolute inset-x-0 items-center px-page-margin" style={{ bottom: insets.bottom + 104 }}>
           <Animated.View
             style={{ opacity, backgroundColor: colors.inverse, borderRadius: 9999, paddingHorizontal: 16, paddingVertical: 8 }}
           >

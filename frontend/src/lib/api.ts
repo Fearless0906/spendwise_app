@@ -1,3 +1,5 @@
+import { File } from 'expo-file-system';
+import { Platform } from 'react-native';
 import { z } from 'zod';
 
 import {
@@ -172,11 +174,16 @@ async function uploadReceipt(receipt: NonNullable<NewTransaction['receipt']>) {
   const userId = await requireUserId();
   const extension = receipt.fileName.split('.').pop()?.toLowerCase() || 'jpg';
   const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
-  const body = await (await fetch(receipt.uri)).arrayBuffer();
+  // On phones, `fetch` on a local file can return a few junk bytes instead of the image,
+  // so read it with the file system there. Web only has `fetch`.
+  const body =
+    Platform.OS === 'web' ? await (await fetch(receipt.uri)).arrayBuffer() : await new File(receipt.uri).arrayBuffer();
+  // No real photo is this small; refuse rather than save a blank image.
+  if (body.byteLength < 100) throw new Error('Could not read that image. Please try another one.');
   const { error } = await supabase.storage
     .from('receipts')
     .upload(path, body, { contentType: receipt.mimeType, upsert: false });
-  if (error) throw new Error(`Receipt upload failed: ${error.message}`);
+  if (error) throw new Error(`Image upload failed: ${error.message}`);
   return path;
 }
 
@@ -227,4 +234,16 @@ export async function setExportTemplateEnabled(id: string, enabled: boolean) {
 
 export async function createExportTemplate(name: string) {
   unwrap(await supabase.from('export_templates').insert({ name, icon: 'table-chart', enabled: true }).select('id'));
+}
+
+/**
+ * Saves a new profile photo, or removes it when `photo` is null. Photos share the private
+ * `receipts` bucket (images only, each user limited to their own folder); `avatar_url` holds the path.
+ */
+export async function setAvatar(photo: NonNullable<NewTransaction['receipt']> | null) {
+  const previous = (await fetchProfile()).avatar_url;
+  const path = photo ? await uploadReceipt(photo) : null;
+  const profile = await updateProfile({ avatar_url: path });
+  if (previous) await supabase.storage.from('receipts').remove([previous]);
+  return profile;
 }

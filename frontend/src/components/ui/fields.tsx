@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { Pressable, TextInput, View, type TextInputProps } from 'react-native';
 
 import { cn } from '@/lib/cn';
-import { colors } from '@/theme/colors';
 
 import { Icon, type IconName } from './icon';
 import { Sheet, SheetOption } from './sheet';
 import { Text } from './text';
+import { useColors } from '@/providers/theme-provider';
 
 const inputBase = 'w-full rounded-md border bg-surface-2 py-md text-body-md font-regular text-ink';
 
@@ -65,6 +65,7 @@ export function TextField({
   secureTextEntry,
   ...props
 }: TextFieldProps) {
+  const colors = useColors();
   const [focused, setFocused] = useState(false);
   const [hidden, setHidden] = useState(true);
   const hasLeading = Boolean(icon || prefix);

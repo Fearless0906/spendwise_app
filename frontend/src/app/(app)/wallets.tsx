@@ -2,12 +2,13 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Pressable, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
 
 import { BackAppBar } from '@/components/app-bar';
 import { WalletRow } from '@/components/ledger-rows';
 import { ErrorState, LoadingState, Screen } from '@/components/screen';
 import { useToast } from '@/components/toast';
+import { AnimatedNumber } from '@/components/ui/animated-number';
 import { Button } from '@/components/ui/button';
 import { SelectField, TextField } from '@/components/ui/fields';
 import { Icon } from '@/components/ui/icon';
@@ -89,6 +90,7 @@ export default function WalletsScreen() {
   };
 
   return (
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1">
     <Screen header={header}>
       <View className="gap-md">
         <SectionHeader title="Active Wallets" count={wallets.length} />
@@ -120,9 +122,7 @@ export default function WalletsScreen() {
           <Text variant="label-md" className="text-ink-2">
             Total balance
           </Text>
-          <Text variant="label-md" numeric>
-            {formatMoney(totalBalance, currency)}
-          </Text>
+          <AnimatedNumber variant="label-md" value={totalBalance} format={(v) => formatMoney(v, currency)} />
         </View>
         {wallets.length > 1 && (
           <Button
@@ -277,5 +277,6 @@ export default function WalletsScreen() {
         }}
       />
     </Screen>
+    </KeyboardAvoidingView>
   );
 }

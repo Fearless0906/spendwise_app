@@ -59,14 +59,17 @@ export default function WelcomeGuideScreen() {
   const parsedBudget = budgetFormSchema.safeParse({ monthlyBudget: budgetInput });
   const budgetPreview = parsedBudget.success ? parsedBudget.data.monthlyBudget : (profile.data?.monthly_budget ?? 0);
 
-  const finish = async (patch: { monthly_budget?: number } = {}) => {
-    await updateProfile.mutateAsync({ ...patch, default_wallet_id: defaultWalletId, onboarded: true });
-    router.replace('/dashboard');
+  const finish = (patch: { monthly_budget?: number } = {}) => {
+    // `mutate` reports failures through `updateProfile.error`, shown above the buttons.
+    updateProfile.mutate(
+      { ...patch, default_wallet_id: defaultWalletId, onboarded: true },
+      { onSuccess: () => router.replace('/dashboard') },
+    );
   };
 
   const next = form.handleSubmit(async ({ monthlyBudget }) => {
     if (step < STEPS) return setStep(step + 1);
-    await finish({ monthly_budget: monthlyBudget });
+    finish({ monthly_budget: monthlyBudget });
   });
 
   const skip = () => finish();
@@ -75,46 +78,38 @@ export default function WelcomeGuideScreen() {
   const content = {
     1: {
       eyebrow: 'Monthly Budget Setup',
-      time: '~03:00 min',
       title: 'Set Monthly Budget',
       body: `SpendWise will help you stay on track with your ${formatMoney(budgetPreview, currency)} monthly spending limit across all accounts and categories.`,
     },
     2: {
       eyebrow: 'Wallet Setup',
-      time: '~01:00 min',
       title: 'Choose Default Wallet',
       body: 'New expenses are paid from this wallet unless you pick another one. You can add more wallets from Settings.',
     },
     3: {
       eyebrow: 'Ready to Track',
-      time: '~00:30 min',
       title: 'Track Every Expense',
-      body: 'Tap Add Expense on the dashboard to log a purchase. These categories are ready for you — reports group spending by them.',
+      body: 'Tap the + button to log a purchase. These categories are ready for you — reports group spending by them.',
     },
   }[step]!;
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 bg-background">
       <ModalAppBar title="Welcome Guide" step={`Step ${step} of ${STEPS}`} stepTone="soft" onClose={close} />
-      <ScrollView contentContainerClassName="gap-2xl px-page-margin py-xl" keyboardShouldPersistTaps="handled">
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerClassName="gap-2xl px-page-margin py-xl" keyboardShouldPersistTaps="handled">
         <View className="overflow-hidden rounded-xl border border-line bg-surface-2" style={{ aspectRatio: 4 / 3 }}>
           <Image
-            source={require('../../assets/welcome-budget.png')}
+            source={require('../../assets/logo.png')}
             accessibilityLabel="SpendWise monthly budget setup illustration"
             style={{ width: '100%', height: '100%' }}
-            resizeMode="cover"
+            resizeMode="contain"
           />
         </View>
 
         <View className="gap-sm">
-          <View className="flex-row items-center justify-between">
-            <Text variant="label-md" className="text-on-primary-soft">
-              {content.eyebrow}
-            </Text>
-            <Text variant="label-sm" numeric className="text-ink-2">
-              {content.time}
-            </Text>
-          </View>
+          <Text variant="label-md" className="text-on-primary-soft">
+            {content.eyebrow}
+          </Text>
           <Text variant="headline-lg">{content.title}</Text>
           <Text variant="body-md" numeric className="text-ink-2">
             {content.body}
@@ -207,6 +202,11 @@ export default function WelcomeGuideScreen() {
         )}
       </ScrollView>
 
+      {updateProfile.error && (
+        <Text accessibilityRole="alert" variant="body-sm" className="px-page-margin py-sm text-danger">
+          {updateProfile.error.message}
+        </Text>
+      )}
       <View
         className="flex-row items-center gap-md border-t border-line bg-surface px-page-margin py-lg"
         style={{ paddingBottom: Math.max(insets.bottom, 16) }}

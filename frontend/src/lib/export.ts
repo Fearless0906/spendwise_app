@@ -2,6 +2,7 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 
+import { withoutAppLock } from './app-lock-pause';
 import type { Category, Transaction, Wallet } from './schemas';
 
 type Lookups = { categories: Category[]; wallets: Wallet[] };
@@ -54,6 +55,6 @@ export async function shareExport(filename: string, contents: string, format: 'c
   file.create();
   file.write(contents);
   if (await Sharing.isAvailableAsync()) {
-    await Sharing.shareAsync(file.uri, { mimeType, dialogTitle: filename });
+    await withoutAppLock(() => Sharing.shareAsync(file.uri, { mimeType, dialogTitle: filename }));
   }
 }

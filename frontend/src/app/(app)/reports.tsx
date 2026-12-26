@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TitleAppBar } from '@/components/app-bar';
-import { ErrorState, LoadingState, Screen, TAB_BAR_HEIGHT } from '@/components/screen';
+import { ErrorState, LoadingState, Screen } from '@/components/screen';
 import { useToast } from '@/components/toast';
-import { Fab } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/button';
+import { AnimatedNumber } from '@/components/ui/animated-number';
 import { LineChart, Sparkline } from '@/components/ui/charts';
 import { Badge, Card, Chip, ChipRow, Dot, EmptyState, ProgressBar } from '@/components/ui/primitives';
 import { Text } from '@/components/ui/text';
@@ -24,15 +24,15 @@ import {
   total,
   type Timeframe,
 } from '@/lib/stats';
-import { colors } from '@/theme/colors';
+import { useColors } from '@/providers/theme-provider';
 
-const seriesColors = [colors.primary, colors.secondary, colors.tertiary];
 const tones = ['primary', 'secondary', 'tertiary'] as const;
 
 function StatTile({
   label,
   delta,
   value,
+  format,
   caption,
   footnote,
   values,
@@ -41,7 +41,8 @@ function StatTile({
 }: {
   label: string;
   delta: string;
-  value: string;
+  value: number;
+  format: (value: number) => string;
   caption: string;
   footnote: string;
   values: number[];
@@ -50,16 +51,21 @@ function StatTile({
 }) {
   return (
     <Card className="flex-1 justify-between gap-sm p-md">
-      <View className="flex-row items-center justify-between gap-xs">
-        <Text variant="label-sm" className="shrink text-ink-2">
+      <View className="gap-xs">
+        <Text variant="label-sm" className="text-ink-2">
           {label}
         </Text>
         <Badge label={delta} tone="soft" />
       </View>
       <View>
-        <Text variant="headline-md" numeric className={highlight ? 'text-on-primary-soft' : 'text-ink'}>
-          {value}
-        </Text>
+        <AnimatedNumber
+          variant="headline-md"
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          className={highlight ? 'text-on-primary-soft' : 'text-ink'}
+          value={value}
+          format={format}
+        />
         <Text variant="body-sm" className="text-ink-2">
           {caption}
         </Text>
@@ -73,7 +79,7 @@ function StatTile({
 }
 
 export default function ReportsScreen() {
-  const insets = useSafeAreaInsets();
+  const colors = useColors();
   const toast = useToast();
   const ledger = useLedger();
   const { transactions, categories, wallets, currency, profile } = ledger;
@@ -99,6 +105,7 @@ export default function ReportsScreen() {
     const buckets = timeframe === 'month' || timeframe === '30d' ? 4 : timeframe === 'quarter' ? 3 : Math.max(2, new Date().getMonth() + 1);
     const breakdown = spendingByCategory(currentTx, categories);
     const top = breakdown.slice(0, 3);
+    const seriesColors = [colors.primary, colors.secondary, colors.tertiary];
     const series = top.map((entry, index) => ({
       label: entry.category?.name ?? 'Uncategorized',
       color: seriesColors[index]!,
@@ -137,7 +144,7 @@ export default function ReportsScreen() {
       breakdown: top,
       categoryCount: breakdown.length,
     };
-  }, [timeframe, transactions, categories, profile?.monthly_budget]);
+  }, [timeframe, transactions, categories, profile?.monthly_budget, colors]);
 
   const periodLabel =
     timeframe === 'month'
@@ -150,15 +157,19 @@ export default function ReportsScreen() {
     const format = profile?.export_format ?? 'csv';
     const lookups = { categories, wallets };
     const contents = format === 'csv' ? toCsv(report.currentTx, lookups) : toJson(report.currentTx, lookups);
-    await shareExport(`spendwise-report-${timeframe}.${format}`, contents, format);
-    toast.show(`${format.toUpperCase()} report ready for ${periodLabel}`);
+    try {
+      await shareExport(`spendwise-report-${timeframe}.${format}`, contents, format);
+      toast.show(`${format.toUpperCase()} report ready for ${periodLabel}`);
+    } catch (error) {
+      toast.show(error instanceof Error ? error.message : 'Could not export');
+    }
   };
 
   const header = <TitleAppBar title="Reports" />;
   if (ledger.isLoading || ledger.error) {
     return (
       <Screen header={header}>
-        {ledger.error ? <ErrorState error={ledger.error} onRetry={ledger.refetch} /> : <LoadingState />}
+        {ledger.error ? <ErrorState error={ledger.error} onRetry={ledger.refetch} /> : <LoadingState layout="reports" />}
       </Screen>
     );
   }
@@ -172,7 +183,19 @@ export default function ReportsScreen() {
 
   return (
     <View className="flex-1">
-      <Screen header={header} bottomSpace="tabs-fab" refreshing={ledger.isRefetching} onRefresh={ledger.refetch}>
+      <Screen
+        header={
+          <TitleAppBar
+            title="Reports"
+            action={
+              <IconButton
+                icon="download"
+                accessibilityLabel={`Export ${(profile?.export_format ?? 'csv').toUpperCase()} report`}
+                onPress={exportReport}
+              />
+            }
+          />
+        } refreshing={ledger.isRefetching} onRefresh={ledger.refetch}>
         <View accessibilityLabel="Timeframe filter">
           <ChipRow>
             {chips.map((chip) => (
@@ -186,7 +209,8 @@ export default function ReportsScreen() {
             <StatTile
               label="Total Spent"
               delta={`${formatPercent(report.deltas.spent, { signed: true, digits: 0 })} ${report.vs}`}
-              value={formatMoney(report.spent, currency)}
+              value={report.spent}
+              format={(v) => formatMoney(v, currency)}
               caption={timeframe === 'month' ? 'this month' : timeframeLabels[timeframe].toLowerCase()}
               footnote={`of ${formatMoney(report.budget, currency)} budget`}
               values={report.spark.spent}
@@ -195,7 +219,8 @@ export default function ReportsScreen() {
             <StatTile
               label="Remaining"
               delta={`${formatPercent(report.deltas.remaining, { signed: true, digits: 0 })} ${report.vs}`}
-              value={formatMoney(report.remaining, currency)}
+              value={report.remaining}
+              format={(v) => formatMoney(v, currency)}
               caption="budget left"
               footnote={`until ${formatShortDate(report.current.end).toLowerCase()}`}
               values={report.spark.remaining}
@@ -207,7 +232,8 @@ export default function ReportsScreen() {
             <StatTile
               label="Daily Average"
               delta={`${formatPercent(report.deltas.daily, { signed: true, digits: 0 })} ${report.vs}`}
-              value={formatMoney(report.dailyAverage, currency)}
+              value={report.dailyAverage}
+              format={(v) => formatMoney(v, currency)}
               caption={`past ${report.days} days`}
               footnote={`target ${formatMoney((profile?.monthly_budget ?? 0) / 30, currency)}`}
               values={report.spark.daily}
@@ -216,7 +242,8 @@ export default function ReportsScreen() {
             <StatTile
               label="Savings Rate"
               delta={`${formatPercent(report.deltas.savings, { signed: true, digits: 0 })} ${report.vs}`}
-              value={formatPercent(report.savingsRate)}
+              value={report.savingsRate}
+              format={(v) => formatPercent(v)}
               caption="net savings"
               footnote="goal 50.0%"
               values={report.spark.spent.map((v) => -v)}
@@ -301,12 +328,6 @@ export default function ReportsScreen() {
           )}
         </Card>
       </Screen>
-      <Fab
-        label={`Export ${(profile?.export_format ?? 'csv').toUpperCase()} Report`}
-        icon="download"
-        onPress={exportReport}
-        bottom={TAB_BAR_HEIGHT + insets.bottom + 16}
-      />
     </View>
   );
 }

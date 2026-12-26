@@ -3,9 +3,10 @@ import { useEffect, useRef, useState } from 'react';
 import { AppState, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BrandLogo } from '@/components/brand-logo';
 import { Button, LinkButton } from '@/components/ui/button';
-import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
+import { isAppLockPaused, onAppLockOverdue } from '@/lib/app-lock-pause';
 import { authenticate } from '@/lib/biometrics';
 import { useBiometricSupport, useProfile } from '@/lib/queries';
 import { supabase } from '@/lib/supabase';
@@ -60,14 +61,20 @@ export function AppLock({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    const lock = () => {
+      setUnlockedFor(null);
+      autoPrompted.current = false;
+    };
     const subscription = AppState.addEventListener('change', (state) => {
       // Android's passcode fallback briefly backgrounds the app; don't re-lock mid-prompt.
-      if (state === 'background' && !authInFlight.current) {
-        setUnlockedFor(null);
-        autoPrompted.current = false;
-      }
+      // Nor while the gallery, camera or share sheet the app opened is on screen.
+      if (state === 'background' && !authInFlight.current && !isAppLockPaused()) lock();
     });
-    return () => subscription.remove();
+    const stopWatching = onAppLockOverdue(lock);
+    return () => {
+      subscription.remove();
+      stopWatching();
+    };
   }, []);
 
   const lockEnabled = profileFlag ?? (cachedFlag?.userId === userId ? cachedFlag?.enabled : undefined);
@@ -130,9 +137,7 @@ function LockScreen({
       style={{ paddingTop: insets.top, paddingBottom: insets.bottom + 24 }}
     >
       <View className="items-center gap-md">
-        <View className="h-16 w-16 items-center justify-center rounded-lg bg-primary">
-          <Icon name="account_balance_wallet" size={32} color="on-primary" filled />
-        </View>
+        <BrandLogo size={96} />
         <Text variant="label-md" className="uppercase tracking-widest text-on-primary-soft">
           SpendWise
         </Text>

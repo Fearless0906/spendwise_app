@@ -1,10 +1,10 @@
 import { ActivityIndicator, Pressable, View, type PressableProps } from 'react-native';
 
 import { cn } from '@/lib/cn';
-import { colors } from '@/theme/colors';
 
 import { Icon, type ColorToken, type IconName } from './icon';
 import { Text } from './text';
+import { useColors } from '@/providers/theme-provider';
 
 type Variant = 'primary' | 'secondary' | 'danger' | 'soft';
 
@@ -50,6 +50,7 @@ export function Button({
   className,
   ...props
 }: ButtonProps) {
+  const colors = useColors();
   const isDisabled = disabled || loading;
   return (
     <Pressable
@@ -136,20 +137,3 @@ export function LinkButton({
   );
 }
 
-export function Fab({ label, icon, onPress, bottom }: { label: string; icon: IconName; onPress: () => void; bottom: number }) {
-  return (
-    <View pointerEvents="box-none" className="absolute right-4" style={{ bottom }}>
-      <Pressable
-        accessibilityRole="button"
-        onPress={onPress}
-        className="flex-row items-center gap-sm rounded-full bg-primary px-xl py-md active:opacity-90"
-        style={{ shadowColor: '#181A1C', shadowOpacity: 0.12, shadowRadius: 16, shadowOffset: { width: 0, height: 4 }, elevation: 6 }}
-      >
-        <Icon name={icon} size={20} color="on-primary" />
-        <Text variant="label-lg" className="text-on-primary">
-          {label}
-        </Text>
-      </Pressable>
-    </View>
-  );
-}

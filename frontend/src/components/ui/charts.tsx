@@ -1,9 +1,23 @@
+import { useState } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 
-import { colors } from '@/theme/colors';
+
+import { useEntrance } from '@/hooks/use-entrance';
 
 import { Text } from './text';
+import { useColors } from '@/providers/theme-provider';
+
+/** Dash pattern that shows the first `progress` share of a line, so it appears to be drawn. */
+function reveal(progress: number, length: number) {
+  return progress < 1 ? [length * progress, length] : undefined;
+}
+
+/** Upper bound on a line's length: every step measured along both axes. */
+function lineLength(d: string) {
+  const points = [...d.matchAll(/[ML]([\d.-]+) ([\d.-]+)/g)].map((m) => [Number(m[1]), Number(m[2])] as const);
+  return points.slice(1).reduce((sum, [x, y], i) => sum + Math.hypot(x - points[i]![0], y - points[i]![1]), 0);
+}
 
 function linePath(values: number[], width: number, height: number, pad = 2) {
   if (values.length === 0) return '';
@@ -36,6 +50,7 @@ export function Sparkline({
   /** Stretch to the container width (the viewBox scales). */
   fill?: boolean;
 }) {
+  const progress = useEntrance(values.join(), 1000);
   const pad = strokeWidth + 1;
   const flat = values.every((v) => v === values[0]);
   const d = flat ? `M${pad} ${height / 2} L${width - pad} ${height / 2}` : linePath(values, width, height, pad);
@@ -53,15 +68,19 @@ export function Sparkline({
         fill="none"
         strokeLinecap="round"
         strokeLinejoin="round"
+        strokeDasharray={reveal(progress, lineLength(d))}
+        opacity={progress === 0 ? 0 : 1}
       />
     </Svg>
   );
 }
 
 export function ProgressRing({ value, size = 112, label }: { value: number; size?: number; label: string }) {
+  const colors = useColors();
   const radius = 40;
   const circumference = 2 * Math.PI * radius;
-  const clamped = Math.max(0, Math.min(1, value));
+  const progress = useEntrance(value, 1000);
+  const clamped = Math.max(0, Math.min(1, value)) * progress;
   return (
     <View style={{ width: size, height: size }} className="items-center justify-center">
       <Svg width={size} height={size} viewBox="0 0 100 100" style={{ transform: [{ rotate: '-90deg' }] }}>
@@ -79,7 +98,7 @@ export function ProgressRing({ value, size = 112, label }: { value: number; size
       </Svg>
       <View className="absolute inset-0 items-center justify-center">
         <Text variant="title-md" numeric>
-          {Math.round(value * 100)}%
+          {Math.round(value * progress * 100)}%
         </Text>
         <Text variant="label-sm" className="text-ink-2">
           {label}
@@ -93,7 +112,9 @@ export type Series = { label: string; color: string; values: number[] };
 
 /** Multi-series line chart with dashed gridlines, matching the Reports trend card. */
 export function LineChart({ series, xLabels, height = 160 }: { series: Series[]; xLabels: string[]; height?: number }) {
-  const width = 320;
+  const colors = useColors();
+  const [width, setWidth] = useState(320);
+  const progress = useEntrance(series.flatMap((s) => s.values).join(), 1200);
   const chartHeight = height - 30;
   const all = series.flatMap((s) => s.values);
   const max = Math.max(1, ...all);
@@ -101,6 +122,7 @@ export function LineChart({ series, xLabels, height = 160 }: { series: Series[];
   const step = points > 1 ? (width - 24) / (points - 1) : 0;
   const toY = (value: number) => chartHeight - 10 - (value / max) * (chartHeight - 30);
   return (
+    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
     <Svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`} accessibilityLabel="Spending trend chart">
       {[0.2, 0.5, 0.8].map((ratio) => (
         <Line
@@ -113,17 +135,22 @@ export function LineChart({ series, xLabels, height = 160 }: { series: Series[];
           strokeDasharray="4 4"
         />
       ))}
-      {series.map((s) => (
-        <Path
-          key={s.label}
-          d={s.values.map((v, i) => `${i === 0 ? 'M' : 'L'}${(12 + i * step).toFixed(1)} ${toY(v).toFixed(1)}`).join(' ')}
-          stroke={s.color}
-          strokeWidth={3}
-          fill="none"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      ))}
+      {series.map((s) => {
+        const d = s.values.map((v, i) => `${i === 0 ? 'M' : 'L'}${(12 + i * step).toFixed(1)} ${toY(v).toFixed(1)}`).join(' ');
+        return (
+          <Path
+            key={s.label}
+            d={d}
+            stroke={s.color}
+            strokeWidth={3}
+            fill="none"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeDasharray={reveal(progress, lineLength(d))}
+            opacity={progress === 0 ? 0 : 1}
+          />
+        );
+      })}
       {xLabels.map((label, i) => (
         <SvgText
           key={label}
@@ -137,5 +164,6 @@ export function LineChart({ series, xLabels, height = 160 }: { series: Series[];
         </SvgText>
       ))}
     </Svg>
+    </View>
   );
 }

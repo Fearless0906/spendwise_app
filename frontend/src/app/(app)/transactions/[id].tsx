@@ -11,7 +11,7 @@ import { Badge, Card, EmptyState } from '@/components/ui/primitives';
 import { ConfirmDialog } from '@/components/ui/sheet';
 import { Text } from '@/components/ui/text';
 import { useLedger } from '@/hooks/use-ledger';
-import { formatDateTime, formatMoney, formatShortDate } from '@/lib/format';
+import { currencySymbol, formatDateTime, formatMoney, formatShortDate } from '@/lib/format';
 import { useDeleteTransaction, useReceiptUrl, useSplitTransaction, useTransaction } from '@/lib/queries';
 
 function Property({ label, children }: { label: string; children: React.ReactNode }) {
@@ -106,7 +106,7 @@ export default function TransactionDetailsScreen() {
               Currency
             </Text>
             <Text variant="title-md">
-              {currency} ({currency === 'USD' ? '$' : currency})
+              {currency} ({currencySymbol(currency)})
             </Text>
           </View>
           <View className="flex-1 border-l border-line pl-sm">
@@ -128,14 +128,22 @@ export default function TransactionDetailsScreen() {
         </View>
 
         <View className="flex-row items-center gap-md">
+          {!income && (
+            <Button
+              label="Split Expense"
+              icon="call_split"
+              className="flex-1"
+              disabled={tx.amount < 0.02}
+              onPress={() => setConfirm('split')}
+            />
+          )}
           <Button
-            label="Split Expense"
-            icon="call_split"
-            className="flex-1"
-            disabled={tx.amount < 0.02}
-            onPress={() => setConfirm('split')}
+            label="Delete"
+            icon="delete"
+            variant="danger"
+            className={income ? 'flex-1' : undefined}
+            onPress={() => setConfirm('delete')}
           />
-          <Button label="Delete" icon="delete" variant="danger" onPress={() => setConfirm('delete')} />
         </View>
       </View>
 

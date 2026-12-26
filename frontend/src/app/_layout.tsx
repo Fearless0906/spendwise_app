@@ -21,6 +21,7 @@ import { Text } from '@/components/ui/text';
 import { envError } from '@/lib/env';
 import { AppLock } from '@/providers/app-lock';
 import { AuthProvider, useAuth } from '@/providers/auth-provider';
+import { ThemeProvider, useColors, useTheme } from '@/providers/theme-provider';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -31,6 +32,7 @@ if (Platform.OS !== 'web') {
 
 function RootNavigator() {
   const { isLoading } = useAuth();
+  const colors = useColors();
   const [fontsLoaded] = useFonts({
     Figtree_400Regular,
     Figtree_500Medium,
@@ -48,7 +50,7 @@ function RootNavigator() {
 
   return (
     <AppLock>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#FFFFFF' } }}>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
         <Stack.Screen name="index" />
         <Stack.Screen name="sign-in" />
         <Stack.Screen name="sign-up" />
@@ -74,6 +76,17 @@ function MissingConfig() {
   );
 }
 
+/** Applies the chosen palette to everything inside it, including toasts. */
+function ThemedRoot({ children }: { children: React.ReactNode }) {
+  const theme = useTheme();
+  return (
+    <View className="flex-1 bg-background" style={theme.vars}>
+      <StatusBar style={theme.dark ? 'light' : 'dark'} />
+      {children}
+    </View>
+  );
+}
+
 export default function RootLayout() {
   useEffect(() => {
     if (envError) SplashScreen.hideAsync();
@@ -92,15 +105,11 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <ToastProvider>
-            <StatusBar style="dark" />
-            {/* On wide web viewports the app keeps the 390–448px mobile column from the design. */}
-            <View className="flex-1 bg-surface-2">
-              <View className="w-full max-w-md flex-1 self-center overflow-hidden bg-background web:border-x web:border-line">
-                {envError ? <MissingConfig /> : <RootNavigator />}
-              </View>
-            </View>
-          </ToastProvider>
+          <ThemeProvider>
+            <ThemedRoot>
+              <ToastProvider>{envError ? <MissingConfig /> : <RootNavigator />}</ToastProvider>
+            </ThemedRoot>
+          </ThemeProvider>
         </AuthProvider>
       </QueryClientProvider>
     </SafeAreaProvider>

@@ -12,7 +12,7 @@ function HeaderShell({ children }: { children: React.ReactNode }) {
   const insets = useSafeAreaInsets();
   return (
     <View
-      className="z-20 flex-row items-center justify-between gap-md border-b border-line bg-surface px-page-margin py-md"
+      className="z-20 flex-row items-center justify-between gap-md bg-background px-page-margin py-md"
       style={{ paddingTop: insets.top + 12 }}
     >
       {children}
@@ -20,13 +20,14 @@ function HeaderShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Notifications + Add actions shared by every main screen's app bar. */
-export function HeaderActions({ addActive, notificationsActive }: { addActive?: boolean; notificationsActive?: boolean }) {
+/** Notifications, shared by every main screen's app bar, after any action of the screen's own. */
+export function HeaderActions({ notificationsActive, action }: { notificationsActive?: boolean; action?: React.ReactNode }) {
   const router = useRouter();
   const notifications = useNotifications();
   const unread = notifications.data?.filter((item) => !item.read_at).length ?? 0;
   return (
     <View className="flex-row items-center gap-sm">
+      {action}
       <IconButton
         icon="notifications"
         accessibilityLabel={unread ? `Notifications, ${unread} unread` : 'Notifications'}
@@ -34,23 +35,17 @@ export function HeaderActions({ addActive, notificationsActive }: { addActive?: 
         badge={unread}
         onPress={() => router.navigate('/notifications')}
       />
-      <IconButton
-        icon="add"
-        accessibilityLabel="Add Transaction"
-        active={addActive}
-        onPress={() => router.navigate('/transactions/new')}
-      />
     </View>
   );
 }
 
-export function TitleAppBar({ title }: { title: string }) {
+export function TitleAppBar({ title, action }: { title: string; action?: React.ReactNode }) {
   return (
     <HeaderShell>
       <Text variant="headline-lg" accessibilityRole="header">
         {title}
       </Text>
-      <HeaderActions />
+      <HeaderActions action={action} />
     </HeaderShell>
   );
 }
@@ -58,12 +53,10 @@ export function TitleAppBar({ title }: { title: string }) {
 export function BackAppBar({
   title,
   onBack,
-  addActive,
   notificationsActive,
 }: {
   title: string;
   onBack: () => void;
-  addActive?: boolean;
   notificationsActive?: boolean;
 }) {
   return (
@@ -74,7 +67,7 @@ export function BackAppBar({
           {title}
         </Text>
       </View>
-      <HeaderActions addActive={addActive} notificationsActive={notificationsActive} />
+      <HeaderActions notificationsActive={notificationsActive} />
     </HeaderShell>
   );
 }
@@ -102,12 +95,22 @@ export function ModalAppBar({ title, step, onClose, stepTone = 'neutral' }: {
   );
 }
 
-export function GreetingAppBar({ name, greeting, onAvatarPress }: { name: string; greeting: string; onAvatarPress: () => void }) {
+export function GreetingAppBar({
+  name,
+  avatarPath,
+  greeting,
+  onAvatarPress,
+}: {
+  name: string;
+  avatarPath?: string | null;
+  greeting: string;
+  onAvatarPress: () => void;
+}) {
   return (
     <HeaderShell>
       <View className="min-w-0 flex-1 flex-row items-center gap-md">
         <Pressable accessibilityRole="button" accessibilityLabel="Open settings" onPress={onAvatarPress}>
-          <Avatar name={name} size={40} />
+          <Avatar name={name} path={avatarPath} size={40} />
         </Pressable>
         <View className="min-w-0 flex-1">
           <Text variant="label-sm" className="text-ink-2">

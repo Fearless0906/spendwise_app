@@ -115,6 +115,14 @@ export function useUpdateProfile() {
   });
 }
 
+export function useSetAvatar() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: api.setAvatar,
+    onSuccess: (profile) => queryClient.setQueryData(queryKeys.profile, profile),
+  });
+}
+
 export function useCreateWallet() {
   const queryClient = useQueryClient();
   return useMutation({

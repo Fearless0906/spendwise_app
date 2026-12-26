@@ -1,11 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BrandLogo } from '@/components/brand-logo';
 import { PostAuthRedirect } from '@/components/post-auth-redirect';
+import { VerifyEmail } from '@/components/verify-email';
 import { useToast } from '@/components/toast';
 import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/ui/button';
@@ -19,7 +21,8 @@ import {
   saveBiometricCredentials,
   unlockBiometricCredentials,
 } from '@/lib/biometrics';
-import { firstName, formatMoney } from '@/lib/format';
+import { emailRedirectTo } from '@/lib/email-redirect';
+import { firstName } from '@/lib/format';
 import { passkeysSupported, passkeyUnsupportedReason, signInWithPasskey } from '@/lib/passkeys';
 import { useBiometricSupport } from '@/lib/queries';
 import { signInSchema, type SignInValues } from '@/lib/schemas';
@@ -33,6 +36,7 @@ export default function SignInScreen() {
   const insets = useSafeAreaInsets();
   const [account, setAccount] = useState<RememberedAccount | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [verifyEmail, setVerifyEmail] = useState<string | null>(null);
   const biometrics = useBiometricSupport();
   const [biometricEmail, setBiometricEmail] = useState<string | null>(null);
   const [useBiometricsNextTime, setUseBiometricsNextTime] = useState(false);
@@ -54,14 +58,30 @@ export default function SignInScreen() {
     biometricSignInEmail().then(setBiometricEmail);
   }, []);
 
+  // Opened from the link in a confirmation email. Web picks the code up by itself.
+  const link = useLocalSearchParams<{ code?: string; error_description?: string }>();
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    if (!link.code) return;
+    supabase.auth.exchangeCodeForSession(link.code).then(({ error }) => {
+      // The address is confirmed either way; only the automatic sign-in can fail.
+      if (error) setAuthError('Your email is confirmed. Sign in with your password.');
+    });
+  }, [link.code]);
+
   if (session) return <PostAuthRedirect />;
 
+  const shownError = authError ?? link.error_description;
   const biometricLabel = biometrics.data?.label ?? 'Face ID';
   const canOfferBiometrics = biometrics.data?.available === true;
 
   const onSubmit = handleSubmit(async (values) => {
     setAuthError(null);
     const { error } = await supabase.auth.signInWithPassword(values);
+    if (error?.code === 'email_not_confirmed') {
+      await supabase.auth.resend({ type: 'signup', email: values.email, options: { emailRedirectTo: emailRedirectTo() } });
+      return setVerifyEmail(values.email);
+    }
     if (error) return setAuthError(error.message);
     // Keep the saved credentials current when the enrolled account signs in with a new password.
     if (canOfferBiometrics && (useBiometricsNextTime || biometricEmail === values.email)) {
@@ -118,15 +138,13 @@ export default function SignInScreen() {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 bg-surface-2">
-      <ScrollView
+      <ScrollView showsVerticalScrollIndicator={false}
         contentContainerClassName="flex-grow justify-center gap-2xl px-lg py-2xl"
         contentContainerStyle={{ paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }}
         keyboardShouldPersistTaps="handled"
       >
         <View className="items-center gap-md">
-          <View className="h-14 w-14 items-center justify-center rounded-xl bg-primary shadow-sm">
-            <Icon name="account_balance_wallet" size={28} color="on-primary" filled />
-          </View>
+          <BrandLogo size={96} />
           <View className="items-center gap-xs">
             <Text variant="label-md" className="uppercase tracking-wide text-on-primary-soft">
               SpendWise
@@ -134,10 +152,8 @@ export default function SignInScreen() {
             <Text variant="display-lg-mobile" className="text-center">
               {account ? `Welcome Back, ${firstName(account.name)}` : 'Welcome Back'}
             </Text>
-            <Text variant="body-md" numeric className="text-center text-ink-2">
-              {account
-                ? `Sign in to manage your ${formatMoney(account.balance, account.currency)} balance`
-                : 'Sign in to manage your wallets and budget'}
+            <Text variant="body-md" className="text-center text-ink-2">
+              Sign in to manage your wallets and budget
             </Text>
           </View>
         </View>
@@ -148,15 +164,17 @@ export default function SignInScreen() {
               <Avatar name={account.name} size={44} />
               <View className="min-w-0 flex-1">
                 <Text variant="title-md">{account.name}</Text>
-                <Text variant="body-sm" numeric className="text-on-primary-soft">
-                  {account.currency} Account · {formatMoney(account.balance, account.currency)}
+                <Text variant="body-sm" numberOfLines={1} className="text-on-primary-soft">
+                  {account.email}
                 </Text>
               </View>
               <Icon name="verified_user" size={20} color="on-primary-soft" />
             </View>
           )}
 
-          <View className="gap-lg">
+          {verifyEmail && <VerifyEmail email={verifyEmail} onBack={() => setVerifyEmail(null)} />}
+
+          <View className={verifyEmail ? 'hidden' : 'gap-lg'}>
             <Controller
               control={control}
               name="email"
@@ -218,11 +236,11 @@ export default function SignInScreen() {
                 </Text>
               </Pressable>
             )}
-            {authError && (
+            {shownError && (
               <View accessibilityRole="alert" className="flex-row items-center gap-sm rounded-md bg-danger/10 px-md py-sm">
                 <Icon name="error_outline" size={18} color="danger" />
                 <Text variant="body-sm" className="flex-1 text-danger">
-                  {authError}
+                  {shownError}
                 </Text>
               </View>
             )}

@@ -56,40 +56,56 @@ export default function NotificationsScreen() {
       {list.map((item) => {
         const style = kindStyle[item.kind];
         return (
-          <View key={item.id} className={`flex-row items-start gap-md px-lg py-md ${item.read_at ? '' : 'bg-primary-soft/30'}`}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`${item.read_at ? '' : 'Unread. '}${item.title}. ${item.body}`}
-              onPress={() => open(item)}
-              className="min-w-0 flex-1 flex-row items-start gap-md"
-            >
-              <View className={`h-10 w-10 items-center justify-center rounded-full ${style.bg}`}>
-                <Icon name={style.icon} size={20} color={style.color} />
-              </View>
-              <View className="min-w-0 flex-1 gap-xs">
-                <View className="flex-row items-center gap-sm">
-                  <Text variant="title-md" className="flex-1">
-                    {item.title}
-                  </Text>
-                  {!item.read_at && <View className="h-2 w-2 rounded-full bg-primary" />}
+          <View key={item.id} className={`px-lg py-md ${item.read_at ? '' : 'bg-primary-soft/30'}`}>
+            <View className="flex-row items-start gap-md">
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${item.read_at ? '' : 'Unread. '}${item.title}. ${item.body}`}
+                onPress={() => open(item)}
+                className="min-w-0 flex-1 flex-row items-start gap-md"
+              >
+                <View className={`h-10 w-10 items-center justify-center rounded-full ${style.bg}`}>
+                  <Icon name={style.icon} size={20} color={style.color} />
                 </View>
-                <Text variant="body-sm" numeric className="text-ink-2">
-                  {item.body}
+                <View className="min-w-0 flex-1 gap-xs">
+                  <View className="flex-row items-center gap-sm">
+                    <Text variant="title-md" className="flex-1">
+                      {item.title}
+                    </Text>
+                    {!item.read_at && <View className="h-2 w-2 rounded-full bg-primary" />}
+                  </View>
+                  <Text variant="body-sm" numeric className="text-ink-2">
+                    {item.body}
+                  </Text>
+                  <Text variant="label-sm" className="text-ink-2">
+                    {formatRelative(item.created_at)}
+                  </Text>
+                </View>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Dismiss ${item.title}`}
+                onPress={() => dismiss.mutate(item.id)}
+                hitSlop={8}
+                className="pt-xs"
+              >
+                <Icon name="close" size={18} color="ink-2" />
+              </Pressable>
+            </View>
+            {!item.read_at && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Mark ${item.title} as read`}
+                onPress={() => markRead.mutate([item.id])}
+                hitSlop={8}
+                className="ml-[52px] mt-sm flex-row items-center gap-xs self-start rounded-full border border-line bg-surface px-md py-xs active:bg-primary-soft"
+              >
+                <Icon name="done_all" size={16} color="on-primary-soft" />
+                <Text variant="label-sm" className="text-on-primary-soft">
+                  Mark as read
                 </Text>
-                <Text variant="label-sm" className="text-ink-2">
-                  {formatRelative(item.created_at)}
-                </Text>
-              </View>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Dismiss ${item.title}`}
-              onPress={() => dismiss.mutate(item.id)}
-              hitSlop={8}
-              className="pt-xs"
-            >
-              <Icon name="close" size={18} color="ink-2" />
-            </Pressable>
+              </Pressable>
+            )}
           </View>
         );
       })}
