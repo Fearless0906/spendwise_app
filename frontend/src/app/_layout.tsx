@@ -56,6 +56,7 @@ function RootNavigator() {
         <Stack.Screen name="sign-up" />
         <Stack.Screen name="welcome" options={{ presentation: 'fullScreenModal' }} />
         <Stack.Screen name="(app)" />
+        <Stack.Screen name="subscription" options={{ animation: 'slide_from_bottom' }} />
       </Stack>
     </AppLock>
   );

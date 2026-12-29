@@ -435,6 +435,13 @@ export default function SettingsScreen() {
               onPress={() => (canUsePasskeys ? setSheet('passkeys') : toast.show(passkeyUnsupportedReason))}
             />
             <SettingRow
+              title="SpendWise Pro"
+              description="Unlimited wallets and more"
+              value="Upgrade"
+              valueTone="soft"
+              onPress={() => router.push('/subscription')}
+            />
+            <SettingRow
               title="Connected Accounts"
               description={wallets.map((w) => w.name).join(', ') || 'No wallets yet'}
               value={`${wallets.length} active`}

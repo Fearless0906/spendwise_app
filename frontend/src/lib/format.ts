@@ -1,3 +1,5 @@
+export const DEFAULT_CURRENCY = 'PHP';
+
 const currencyFormatters = new Map<string, Intl.NumberFormat>();
 
 function currencyFormatter(currency: string) {
@@ -15,13 +17,13 @@ function currencyFormatter(currency: string) {
 }
 
 /** `$4,850.00`, or `-$85.50` / `+$650.00` when `signed`. */
-export function formatMoney(value: number, currency = 'USD', options: { signed?: boolean } = {}) {
+export function formatMoney(value: number, currency = DEFAULT_CURRENCY, options: { signed?: boolean } = {}) {
   const formatted = currencyFormatter(currency).format(Math.abs(value));
   if (options.signed) return `${value < 0 ? '-' : '+'}${formatted}`;
   return value < 0 ? `-${formatted}` : formatted;
 }
 
-export function currencySymbol(currency = 'USD') {
+export function currencySymbol(currency = DEFAULT_CURRENCY) {
   return (
     currencyFormatter(currency)
       .formatToParts(0)

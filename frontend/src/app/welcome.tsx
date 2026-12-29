@@ -13,7 +13,7 @@ import { Icon, type IconName } from '@/components/ui/icon';
 import { Card, Dot } from '@/components/ui/primitives';
 import { SheetOption } from '@/components/ui/sheet';
 import { Text } from '@/components/ui/text';
-import { currencySymbol, formatMoney, formatMonth } from '@/lib/format';
+import { DEFAULT_CURRENCY, currencySymbol, formatMoney, formatMonth } from '@/lib/format';
 import { useCategories, useProfile, useUpdateProfile, useWallets } from '@/lib/queries';
 import { budgetFormSchema, type BudgetFormInput, type BudgetFormValues, type Wallet } from '@/lib/schemas';
 import { useAuth } from '@/providers/auth-provider';
@@ -55,7 +55,7 @@ export default function WelcomeGuideScreen() {
 
   if (!session) return <Redirect href="/sign-in" />;
 
-  const currency = profile.data?.currency ?? 'USD';
+  const currency = profile.data?.currency ?? DEFAULT_CURRENCY;
   const parsedBudget = budgetFormSchema.safeParse({ monthlyBudget: budgetInput });
   const budgetPreview = parsedBudget.success ? parsedBudget.data.monthlyBudget : (profile.data?.monthly_budget ?? 0);
 

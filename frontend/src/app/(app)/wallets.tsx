@@ -206,7 +206,7 @@ export default function WalletsScreen() {
           render={({ field, fieldState }) => (
             <TextField
               label="Description"
-              placeholder="Holiday savings · USD"
+              placeholder="Holiday savings"
               value={field.value}
               onChangeText={field.onChange}
               onBlur={field.onBlur}

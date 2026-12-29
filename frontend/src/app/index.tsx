@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Card } from '@/components/ui/primitives';
 import { Text } from '@/components/ui/text';
-import { formatMoney } from '@/lib/format';
+import { DEFAULT_CURRENCY, formatMoney } from '@/lib/format';
 import { useProfile, useWallets } from '@/lib/queries';
 import { useAuth } from '@/providers/auth-provider';
 import { useColors } from '@/providers/theme-provider';
@@ -27,7 +27,7 @@ export default function LaunchScreen() {
   const synced = !signedIn || (wallets.isSuccess && profile.isSuccess);
   const failed = signedIn && (wallets.isError || profile.isError);
   const total = (wallets.data ?? []).reduce((sum, w) => sum + w.balance, 0);
-  const currency = profile.data?.currency ?? 'USD';
+  const currency = profile.data?.currency ?? DEFAULT_CURRENCY;
 
   useEffect(() => {
     Animated.timing(progress, { toValue: synced ? 1 : 0.75, duration: 600, useNativeDriver: false }).start();

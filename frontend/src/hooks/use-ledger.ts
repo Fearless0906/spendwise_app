@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 
+import { DEFAULT_CURRENCY } from '@/lib/format';
 import { useCategories, useProfile, useTransactions, useWallets } from '@/lib/queries';
 
 /** Everything the main screens read, plus lookups; `isLoading` until all four queries resolve. */
@@ -25,7 +26,7 @@ export function useLedger() {
     wallets: wallets.data ?? [],
     categories: categories.data ?? [],
     transactions: transactions.data ?? [],
-    currency: profile.data?.currency ?? 'USD',
+    currency: profile.data?.currency ?? DEFAULT_CURRENCY,
     totalBalance: (wallets.data ?? []).reduce((sum, w) => sum + w.balance, 0),
     lookups,
     isLoading: queries.some((q) => q.isPending),
