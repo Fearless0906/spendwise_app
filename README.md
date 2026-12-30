@@ -23,6 +23,8 @@ npm install
 
 # 3. Run it
 npm run web       # or: npm run ios / npm run android
+# On a phone with Expo Go (same Expo SDK as this project):
+npx expo start --tunnel
 ```
 
 The local seed creates a demo account: `alex@spendwise.app` / `spendwise-demo`.
@@ -61,7 +63,13 @@ New accounts get a Main Wallet, default categories and export templates automati
   Android they need a development build (not Expo Go, because of `react-native-passkey`) and the
   RP ID domain must trust the app: an `apple-app-site-association` file with `webcredentials` for
   iOS and `assetlinks.json` for Android, plus the matching associated domain in `app.json`.
+  In Expo Go the native passkey module is missing, so the app still opens and the Passkey
+  button stays disabled.
 - On web, the biometric options are shown disabled with a note that they need the mobile app.
+- **Expo Go**: every other native module this app uses (`expo-local-authentication`,
+  `expo-secure-store`, `expo-image-picker`, and the rest of the Expo SDK 58 set) is included in
+  Expo Go. Face ID itself is not available inside iOS Expo Go; the prompt falls back to the
+  device passcode.
 
 ## Notifications and transfers
 
