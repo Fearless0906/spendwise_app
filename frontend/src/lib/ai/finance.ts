@@ -333,6 +333,132 @@ export function buildFinanceSnapshot(input: {
   };
 }
 
+export type MonthComparison = {
+  previousIncome: number;
+  previousExpenses: number;
+  incomeChangePercent: number;
+  expenseChangePercent: number;
+};
+
+export type MonthlyAiReport = {
+  currency: string;
+  monthStart: string;
+  income: number;
+  expenses: number;
+  remainingBalance: number;
+  budgetRemaining: number;
+  spendingByCategory: CategorySpend[];
+  highestCategory: CategorySpend | null;
+  comparison: MonthComparison;
+  observations: string[];
+  budgetSuggestions: string[];
+};
+
+function percentChange(current: number, previous: number) {
+  if (previous === 0) return current === 0 ? 0 : 100;
+  return money(((current - previous) / Math.abs(previous)) * 100);
+}
+
+/** Monthly report fields computed only from the signed-in user's rows. */
+export function buildMonthlyAiReport(input: {
+  userId: string;
+  profile: FinanceProfile;
+  categories: FinanceCategory[];
+  transactions: FinanceTx[];
+  now?: Date;
+}): MonthlyAiReport {
+  const now = input.now ?? new Date();
+  if (input.profile.id !== input.userId) throw new Error('Profile does not belong to the signed-in user');
+  assertOwnedRows(input.userId, input.transactions);
+
+  const current = buildPeriodReport('monthly', input.transactions, input.categories, input.profile.monthly_budget, now);
+  const previousStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const previous = buildPeriodReport(
+    'monthly',
+    input.transactions,
+    input.categories,
+    input.profile.monthly_budget,
+    previousStart,
+  );
+  const highest = current.categories[0] ?? null;
+  const budget = budgetStatus(input.profile, input.transactions, now);
+  const observations: string[] = [];
+  const budgetSuggestions: string[] = [];
+
+  if (current.spent === 0 && current.income === 0) {
+    observations.push('No income or expenses are recorded for this month yet.');
+  } else {
+    observations.push(
+      `This month income is ${current.income.toFixed(2)} and expenses are ${current.spent.toFixed(2)}.`,
+    );
+  }
+  if (highest) {
+    observations.push(`${highest.name} is the highest spending category at ${Math.round(highest.share * 100)}%.`);
+  }
+  if (previous.spent > 0 || previous.income > 0) {
+    observations.push(
+      `Expenses changed ${percentChange(current.spent, previous.spent)}% versus last month.`,
+    );
+  }
+  if (budget.exceeded100) {
+    observations.push('Spending has reached or passed the monthly budget.');
+    budgetSuggestions.push('Expenses are over the monthly budget. Lower flexible categories or raise the budget in Settings.');
+  } else if (budget.warning80) {
+    observations.push('Spending has reached 80% of the monthly budget.');
+    budgetSuggestions.push(`${budget.remaining.toFixed(2)} remains in the monthly budget. Slow discretionary spending.`);
+  } else if (budget.monthlyBudget > 0) {
+    budgetSuggestions.push(`${budget.remaining.toFixed(2)} remains in the monthly budget.`);
+  }
+  if (highest && highest.share >= 0.4) {
+    budgetSuggestions.push(`Watch ${highest.name}; it is ${Math.round(highest.share * 100)}% of this month’s expenses.`);
+  }
+
+  return {
+    currency: input.profile.currency,
+    monthStart: current.start,
+    income: current.income,
+    expenses: current.spent,
+    remainingBalance: current.net,
+    budgetRemaining: budget.remaining,
+    spendingByCategory: current.categories,
+    highestCategory: highest,
+    comparison: {
+      previousIncome: previous.income,
+      previousExpenses: previous.spent,
+      incomeChangePercent: percentChange(current.income, previous.income),
+      expenseChangePercent: percentChange(current.spent, previous.spent),
+    },
+    observations,
+    budgetSuggestions,
+  };
+}
+
+export type ExpenseAnalysis = {
+  expenses: number;
+  spendingByCategory: CategorySpend[];
+  unusual: UnusualSpend[];
+  budget: BudgetStatus;
+  observations: string[];
+};
+
+export function analyzeExpenses(input: {
+  userId: string;
+  profile: FinanceProfile;
+  categories: FinanceCategory[];
+  transactions: FinanceTx[];
+  now?: Date;
+}): ExpenseAnalysis {
+  const report = buildMonthlyAiReport(input);
+  const snapshotBudget = budgetStatus(input.profile, input.transactions, input.now ?? new Date());
+  return {
+    expenses: report.expenses,
+    spendingByCategory: report.spendingByCategory,
+    unusual: detectUnusualSpending(input.transactions, input.categories, input.profile.monthly_budget, input.now ?? new Date()),
+    budget: snapshotBudget,
+    observations: report.observations,
+  };
+}
+
 /** Figures the model may see. No user id, email, notes, receipts, or wallet numbers. */
 export function snapshotForModel(snapshot: FinanceSnapshot) {
   const pack = (report: PeriodReport) => ({

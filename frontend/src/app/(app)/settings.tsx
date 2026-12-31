@@ -40,8 +40,11 @@ import {
   useUpdateProfile,
 } from '@/lib/queries';
 import {
+  budgetFormSchema,
   signInSchema,
   templateFormSchema,
+  type BudgetFormInput,
+  type BudgetFormValues,
   type Profile,
   type TemplateFormValues,
 } from '@/lib/schemas';
@@ -149,7 +152,7 @@ function GroupTitle({ title }: { title: string }) {
   );
 }
 
-type SheetKind = 'currency' | 'wallet' | 'format' | 'template' | 'biometric' | 'passkeys' | null;
+type SheetKind = 'currency' | 'wallet' | 'budget' | 'format' | 'template' | 'biometric' | 'passkeys' | null;
 
 const passwordSchema = signInSchema.pick({ password: true });
 
@@ -186,6 +189,11 @@ export default function SettingsScreen() {
   const passwordForm = useForm<{ password: string }>({
     resolver: zodResolver(passwordSchema),
     defaultValues: { password: '' },
+  });
+
+  const budgetForm = useForm<BudgetFormInput, unknown, BudgetFormValues>({
+    resolver: zodResolver(budgetFormSchema),
+    defaultValues: { monthlyBudget: '' },
   });
 
   const templateForm = useForm<TemplateFormValues>({
@@ -397,6 +405,15 @@ export default function SettingsScreen() {
               onPress={() => setSheet('wallet')}
             />
             <SettingRow
+              title="Monthly Budget"
+              description="Spending limit used by alerts and SpendWise AI"
+              value={formatMoney(profile.monthly_budget, currency)}
+              onPress={() => {
+                budgetForm.setValue('monthlyBudget', profile.monthly_budget.toFixed(2));
+                setSheet('budget');
+              }}
+            />
+            <SettingRow
               title="Monthly Budget Alert"
               description="Notify at 80% and 100% of your budget"
               toggle={{ checked: profile.budget_alert, onChange: (budget_alert) => update({ budget_alert }) }}
@@ -507,6 +524,33 @@ export default function SettingsScreen() {
             }}
           />
         ))}
+      </Sheet>
+
+      <Sheet visible={sheet === 'budget'} title="Monthly Budget" onClose={() => setSheet(null)}>
+        <Controller
+          control={budgetForm.control}
+          name="monthlyBudget"
+          render={({ field, fieldState }) => (
+            <TextField
+              label={`Monthly budget (${currency})`}
+              value={field.value}
+              onChangeText={field.onChange}
+              onBlur={field.onBlur}
+              keyboardType="decimal-pad"
+              error={fieldState.error?.message}
+            />
+          )}
+        />
+        <Button
+          label="Save Budget"
+          className="mt-sm"
+          onPress={() =>
+            budgetForm.handleSubmit(({ monthlyBudget }) => {
+              update({ monthly_budget: monthlyBudget }, 'Monthly budget updated');
+              setSheet(null);
+            })()
+          }
+        />
       </Sheet>
 
       <Sheet visible={sheet === 'format'} title="Export Format" onClose={() => setSheet(null)}>

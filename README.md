@@ -106,12 +106,25 @@ through the existing RLS queries.
 This change does **not** create or alter a hosted Supabase project.
 
 1. Apply nothing to the database schema; AI reuses existing tables and RLS.
-2. Deploy the Edge Function when you are ready:
+2. Deploy the Edge Functions when you are ready:
    `supabase functions deploy ai-finance`
+   `supabase functions deploy ai-health`
+   `supabase functions deploy ai-chat`
+   `supabase functions deploy ai-categorize-expense`
+   `supabase functions deploy ai-analyze-expenses`
+   `supabase functions deploy ai-monthly-report`
    JWT verification stays on (`verify_jwt = true`).
-3. Optional Expo env defaults in `frontend/.env.local`:
-   `EXPO_PUBLIC_AI_PROVIDER`, `EXPO_PUBLIC_LOCAL_AI_BASE_URL`, `EXPO_PUBLIC_LOCAL_AI_MODEL`.
-4. In the app: Settings → SpendWise AI. Default URL is `http://127.0.0.1:8080`.
+3. Optional Expo env defaults in `frontend/.env.local` (QWEN_* preferred; LOCAL_AI_* still work):
+   `EXPO_PUBLIC_QWEN_BASE_URL`, `EXPO_PUBLIC_QWEN_MODEL`, `EXPO_PUBLIC_QWEN_TIMEOUT`.
+4. Edge Function secrets, when you deploy: `QWEN_BASE_URL`, `QWEN_MODEL`, `QWEN_TIMEOUT`.
+   Deploy `ai-health`, `ai-chat`, `ai-categorize-expense`, `ai-analyze-expenses`, and `ai-monthly-report`
+   in addition to `ai-finance`. These are the Supabase equivalents of `/api/ai/health/`,
+   `/api/ai/chat/`, `/api/ai/categorize-expense/`, `/api/ai/analyze-expenses/`, and `/api/ai/monthly-report/`.
+5. In the app: Settings → SpendWise AI. Default URL is `http://127.0.0.1:8080`.
+   Monthly budget can be changed later in Settings.
+
+A hosted Edge Function cannot reach the phone’s `127.0.0.1`. The SpendWise app on the same phone
+is what can call that local Qwen server. Do not expose the model port publicly. There is no paid AI fallback.
 
 ### Phone connection
 

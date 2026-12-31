@@ -51,9 +51,10 @@ export async function suggestCategory(input: {
     const text = await provider.complete(
       input.settings,
       categorizeMessages({ merchant: input.merchant, amount: input.amount, categories: input.categories }),
-      { timeoutMs: AI_CATEGORIZE_TIMEOUT_MS, temperature: 0.1, maxTokens: 180 },
+      { timeoutMs: Math.min(input.settings.timeoutMs || AI_CATEGORIZE_TIMEOUT_MS, AI_CATEGORIZE_TIMEOUT_MS), temperature: 0.1, maxTokens: 180 },
     );
-    return { suggestion: parseCategorySuggestion(text, allowed), source: 'model' };
+    const suggestion = parseCategorySuggestion(text, allowed);
+    return { suggestion: { ...suggestion, merchant: suggestion.merchant || input.merchant }, source: 'model' };
   } catch (error) {
     const fallback = heuristicCategory(input.merchant, input.categories);
     if (fallback) return { suggestion: fallback, source: 'heuristic' };

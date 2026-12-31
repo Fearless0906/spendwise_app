@@ -68,7 +68,7 @@ export function createLocalLlamaProvider(options: LocalOptions = {}): AiProvider
         const modelsResponse = await fetchWithRetry(
           modelsUrl,
           { method: 'GET' },
-          { timeoutMs: AI_CONNECT_TIMEOUT_MS, retries: 1, fetchImpl },
+          { timeoutMs: Math.min(AI_CONNECT_TIMEOUT_MS, settings.timeoutMs || AI_CONNECT_TIMEOUT_MS), retries: 1, fetchImpl },
         );
         const payload = (await readJson(modelsResponse)) as { data?: { id?: string }[] };
         const ids = (payload.data ?? []).map((item) => item.id).filter(Boolean);
@@ -107,7 +107,7 @@ export function createLocalLlamaProvider(options: LocalOptions = {}): AiProvider
           }),
         },
         {
-          timeoutMs: completeOptions?.timeoutMs ?? AI_CHAT_TIMEOUT_MS,
+          timeoutMs: completeOptions?.timeoutMs ?? settings.timeoutMs ?? AI_CHAT_TIMEOUT_MS,
           retries: AI_MAX_RETRIES,
           fetchImpl,
         },

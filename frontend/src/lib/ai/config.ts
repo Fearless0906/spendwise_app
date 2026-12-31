@@ -11,12 +11,14 @@ export const AI_CONNECT_TIMEOUT_MS = 8_000;
 export const AI_CHAT_TIMEOUT_MS = 20_000;
 export const AI_CATEGORIZE_TIMEOUT_MS = 12_000;
 export const AI_MAX_RETRIES = 2;
+export const DEFAULT_QWEN_TIMEOUT_MS = AI_CHAT_TIMEOUT_MS;
 
 export const aiSettingsSchema = z.object({
   enabled: z.boolean(),
   provider: z.enum(AI_PROVIDERS),
   baseUrl: z.string().trim().min(1),
   model: z.string().trim().min(1).max(120),
+  timeoutMs: z.coerce.number().int().min(1000).max(120_000),
   language: z.enum(['en', 'fil', 'ceb']),
 });
 export type AiSettings = z.infer<typeof aiSettingsSchema>;
@@ -26,6 +28,7 @@ export const defaultAiSettings = (): AiSettings => ({
   provider: envProvider(),
   baseUrl: envBaseUrl(),
   model: envModel(),
+  timeoutMs: envTimeoutMs(),
   language: 'en',
 });
 
@@ -34,14 +37,24 @@ function envProvider(): AiProviderId {
   return value === 'local' ? 'local' : DEFAULT_AI_PROVIDER;
 }
 
+/** QWEN_* names map onto the existing local AI settings. Expo only inlines EXPO_PUBLIC_* vars. */
 function envBaseUrl() {
-  const value = process.env.EXPO_PUBLIC_LOCAL_AI_BASE_URL?.trim();
-  return value || DEFAULT_LOCAL_AI_BASE_URL;
+  const qwen = process.env.EXPO_PUBLIC_QWEN_BASE_URL?.trim();
+  const legacy = process.env.EXPO_PUBLIC_LOCAL_AI_BASE_URL?.trim();
+  return qwen || legacy || DEFAULT_LOCAL_AI_BASE_URL;
 }
 
 function envModel() {
-  const value = process.env.EXPO_PUBLIC_LOCAL_AI_MODEL?.trim();
-  return value || DEFAULT_LOCAL_AI_MODEL;
+  const qwen = process.env.EXPO_PUBLIC_QWEN_MODEL?.trim();
+  const legacy = process.env.EXPO_PUBLIC_LOCAL_AI_MODEL?.trim();
+  return qwen || legacy || DEFAULT_LOCAL_AI_MODEL;
+}
+
+function envTimeoutMs() {
+  const raw = process.env.EXPO_PUBLIC_QWEN_TIMEOUT?.trim();
+  const parsed = raw ? Number(raw) : DEFAULT_QWEN_TIMEOUT_MS;
+  if (!Number.isFinite(parsed)) return DEFAULT_QWEN_TIMEOUT_MS;
+  return Math.min(120_000, Math.max(1000, Math.round(parsed)));
 }
 
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);

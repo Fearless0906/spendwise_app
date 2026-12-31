@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
 
 import { TitleAppBar } from '@/components/app-bar';
@@ -11,7 +11,10 @@ import { Icon } from '@/components/ui/icon';
 import { Badge, Card, Chip, ChipRow, EmptyState, ProgressBar } from '@/components/ui/primitives';
 import { Text } from '@/components/ui/text';
 import { useAiConnection, useAiSettings, useAskSpendWise, useFinanceSnapshot, useSaveAiSettings } from '@/hooks/use-ai';
+import { clearChatHistory, loadChatHistory, saveChatHistory } from '@/lib/ai/history';
 import { suggestedQuestions, type AiLanguage } from '@/lib/ai/language';
+import { isDuplicateRequest } from '@/lib/ai/log';
+import { useAuth } from '@/providers/auth-provider';
 import { formatMoney } from '@/lib/format';
 import { useColors } from '@/providers/theme-provider';
 
@@ -20,6 +23,8 @@ type ChatItem = { id: string; role: 'user' | 'assistant'; content: string; offli
 export default function SpendWiseAiScreen() {
   const colors = useColors();
   const router = useRouter();
+  const { session } = useAuth();
+  const userId = session?.user.id;
   const settingsQuery = useAiSettings();
   const settings = settingsQuery.data;
   const snapshotQuery = useFinanceSnapshot();
@@ -31,9 +36,25 @@ export default function SpendWiseAiScreen() {
   const language = languageOverride ?? settings?.language ?? 'en';
   const [period, setPeriod] = useState<'daily' | 'weekly' | 'monthly'>('monthly');
   const [messages, setMessages] = useState<ChatItem[]>([]);
+  const lastSend = useRef({ text: '', at: 0 });
+  const historyReady = useRef(false);
 
   const snapshot = snapshotQuery.data;
   const questions = suggestedQuestions[language];
+
+  useEffect(() => {
+    if (!userId) return;
+    historyReady.current = false;
+    loadChatHistory(userId).then((items) => {
+      setMessages(items);
+      historyReady.current = true;
+    });
+  }, [userId]);
+
+  useEffect(() => {
+    if (!userId || !historyReady.current) return;
+    void saveChatHistory(userId, messages);
+  }, [messages, userId]);
 
   const series = useMemo(() => {
     if (!snapshot) return [];
@@ -47,7 +68,11 @@ export default function SpendWiseAiScreen() {
 
   const send = async (question: string) => {
     const text = question.trim();
-    if (!text || !settings || !snapshot || ask.isPending) return;
+    if (!text || !settings || !snapshot) return;
+    if (isDuplicateRequest({ pending: ask.isPending, text, lastText: lastSend.current.text, lastAt: lastSend.current.at })) {
+      return;
+    }
+    lastSend.current = { text, at: Date.now() };
     const userItem: ChatItem = { id: `u-${Date.now()}`, role: 'user', content: text };
     setMessages((current) => [...current, userItem]);
     setDraft('');
@@ -118,6 +143,18 @@ export default function SpendWiseAiScreen() {
               </View>
               <Button label="Send" onPress={() => send(draft)} disabled={!draft.trim() || ask.isPending} />
             </View>
+            {messages.length > 0 && (
+              <Button
+                label="Clear conversation"
+                variant="secondary"
+                size="sm"
+                className="mt-sm"
+                onPress={() => {
+                  setMessages([]);
+                  if (userId) void clearChatHistory(userId);
+                }}
+              />
+            )}
           </View>
         }
       >
@@ -204,6 +241,19 @@ export default function SpendWiseAiScreen() {
             ))}
           </Card>
         )}
+
+        <Card className="gap-sm p-lg">
+          <Text variant="title-lg">Monthly report</Text>
+          <Text variant="body-sm" className="text-ink-2">
+            Income {formatMoney(snapshot.monthly.income, currency)} · expenses {formatMoney(snapshot.monthly.spent, currency)} ·
+            remaining balance {formatMoney(snapshot.monthly.net, currency)}
+          </Text>
+          {snapshot.monthly.categories[0] && (
+            <Text variant="body-sm" className="text-ink-2">
+              Highest category: {snapshot.monthly.categories[0].name}
+            </Text>
+          )}
+        </Card>
 
         <Card className="gap-md p-lg">
           <Text variant="title-lg">Monthly breakdown</Text>
