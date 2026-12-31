@@ -114,7 +114,14 @@ export function AiSettingsSection() {
             onChangeText={(model) => setDraft((current) => ({ ...current, model }))}
             autoCapitalize="none"
             autoCorrect={false}
-            helper="LOCAL_AI_MODEL sent to /v1/chat/completions"
+            helper="QWEN_MODEL / LOCAL_AI_MODEL sent to /v1/chat/completions"
+          />
+          <TextField
+            label="Timeout (ms)"
+            value={String(draft.timeoutMs)}
+            onChangeText={(value) => setDraft((current) => ({ ...current, timeoutMs: Number(value) || current.timeoutMs }))}
+            keyboardType="number-pad"
+            helper="QWEN_TIMEOUT for local Qwen requests"
           />
           <View className="flex-row flex-wrap gap-sm">
             {(['en', 'fil', 'ceb'] as AiLanguage[]).map((language) => (

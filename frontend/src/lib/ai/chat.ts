@@ -1,4 +1,5 @@
-import { AI_CHAT_TIMEOUT_MS, type AiSettings } from './config';
+import type { AiSettings } from './config';
+import { logAi } from './log';
 import type { FinanceSnapshot } from './finance';
 import { detectLanguage, type AiLanguage } from './language';
 import { parseChatReply } from './parse';
@@ -35,8 +36,10 @@ export async function askSpendWise(input: {
     return { reply: mutationRefusal(language), language, offline: false };
   }
   if (!input.settings.enabled) {
+    logAi('chat', { status: 'disabled', offline: true });
     return { reply: offlineReply(input.snapshot, language), language, offline: true };
   }
+  const started = Date.now();
   try {
     const provider = input.provider ?? getAiProvider(input.settings.provider);
     const text = await provider.complete(
@@ -47,11 +50,13 @@ export async function askSpendWise(input: {
         snapshot: input.snapshot,
         history: input.history,
       }),
-      { timeoutMs: AI_CHAT_TIMEOUT_MS, temperature: 0.3, maxTokens: 350 },
+      { timeoutMs: input.settings.timeoutMs, temperature: 0.3, maxTokens: 350 },
     );
     const parsed = parseChatReply(text);
+    logAi('chat', { status: 'ok', durationMs: Date.now() - started, offline: false });
     return { reply: parsed.reply, language: parsed.language ?? language, offline: false };
   } catch {
+    logAi('chat', { status: 'offline', durationMs: Date.now() - started, offline: true });
     return { reply: offlineReply(input.snapshot, language), language, offline: true };
   }
 }

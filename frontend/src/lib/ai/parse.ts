@@ -1,11 +1,14 @@
 import { z } from 'zod';
 
-export const categorySuggestionSchema = z.object({
-  merchant: z.string().trim().min(1).max(80),
-  category: z.string().trim().min(1).max(40),
-  confidence: z.coerce.number().min(0).max(1),
-  reason: z.string().trim().min(1).max(280),
-});
+export const categorySuggestionSchema = z
+  .object({
+    merchant: z.string().trim().min(1).max(80).optional(),
+    category: z.string().trim().min(1).max(40),
+    confidence: z.coerce.number().min(0).max(1),
+    reason: z.string().trim().min(1).max(280).optional(),
+    explanation: z.string().trim().min(1).max(280).optional(),
+  })
+  .refine((value) => Boolean(value.reason || value.explanation), { message: 'The AI reply needs an explanation' });
 export type CategorySuggestion = z.infer<typeof categorySuggestionSchema>;
 
 export const chatReplySchema = z.object({
@@ -35,7 +38,13 @@ export function parseCategorySuggestion(text: string, allowedCategories: string[
   if (!match) {
     throw new Error('The AI suggested a category that is not in your list');
   }
-  return { ...parsed, category: match };
+  const explanation = parsed.explanation ?? parsed.reason ?? '';
+  return {
+    merchant: parsed.merchant ?? '',
+    category: match,
+    confidence: parsed.confidence,
+    reason: explanation,
+  };
 }
 
 export function parseChatReply(text: string): ChatReply {

@@ -461,6 +461,21 @@
   "functions": {
     "ai-finance": {
       "verify_jwt": true
+    },
+    "ai-health": {
+      "verify_jwt": true
+    },
+    "ai-chat": {
+      "verify_jwt": true
+    },
+    "ai-categorize-expense": {
+      "verify_jwt": true
+    },
+    "ai-analyze-expenses": {
+      "verify_jwt": true
+    },
+    "ai-monthly-report": {
+      "verify_jwt": true
     }
   },
 

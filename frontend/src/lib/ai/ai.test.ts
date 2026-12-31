@@ -5,9 +5,11 @@ import { suggestCategory } from './categorize.ts';
 import { askSpendWise } from './chat.ts';
 import { defaultAiSettings } from './config.ts';
 import {
+  analyzeExpenses,
   assertOwnedRows,
   budgetStatus,
   buildFinanceSnapshot,
+  buildMonthlyAiReport,
   buildPeriodReport,
   detectUnusualSpending,
   snapshotForModel,
@@ -15,6 +17,7 @@ import {
   type FinanceProfile,
   type FinanceTx,
 } from './finance.ts';
+import { isDuplicateRequest, logAi } from './log.ts';
 import { fetchWithTimeout } from './http.ts';
 import { detectLanguage } from './language.ts';
 import { parseCategorySuggestion, parseChatReply, readCompletionText } from './parse.ts';
@@ -333,6 +336,78 @@ describe('language and mutation safety', () => {
   it('detects Filipino and Cebuano questions', () => {
     assert.equal(detectLanguage('Magkano ang gastos ko ngayong buwan?'), 'fil');
     assert.equal(detectLanguage('Pila akong nagasto karon? Unsa akong gasto?'), 'ceb');
+  });
+
+  it('builds a monthly report with previous-month comparison and no foreign rows', () => {
+    const report = buildMonthlyAiReport({
+      userId,
+      profile,
+      categories,
+      transactions: [
+        ...monthTx,
+        tx({ id: 'prev', amount: 50, merchant: 'Old Market', occurred_at: '2026-11-12T08:00:00' }),
+      ],
+      now,
+    });
+    assert.equal(report.income, 3250);
+    assert.equal(report.expenses, 246.75);
+    assert.equal(report.remainingBalance, 3003.25);
+    assert.equal(report.highestCategory?.name, 'Food & Groceries');
+    assert.equal(report.comparison.previousExpenses, 50);
+    assert.ok(report.observations.length > 0);
+    assert.ok(report.budgetSuggestions.length > 0);
+    assert.throws(
+      () =>
+        buildMonthlyAiReport({
+          userId,
+          profile,
+          categories,
+          transactions: [tx({ id: 'x', amount: 9, merchant: 'Nope', occurred_at: '2026-12-02T00:00:00', user_id: otherId })],
+          now,
+        }),
+      /another account/,
+    );
+  });
+
+  it('analyzes expenses from the signed-in user only', () => {
+    const analysis = analyzeExpenses({ userId, profile, categories, transactions: monthTx, now });
+    assert.equal(analysis.expenses, 246.75);
+    assert.equal(analysis.budget.monthlyBudget, 3000);
+  });
+
+  it('ignores a duplicate chat send while a request is in flight', () => {
+    assert.equal(
+      isDuplicateRequest({ pending: true, text: 'hello', lastText: 'hello', lastAt: 1, now: 2 }),
+      true,
+    );
+    assert.equal(
+      isDuplicateRequest({ pending: false, text: 'hello', lastText: 'other', lastAt: 1, now: 5000 }),
+      false,
+    );
+  });
+
+  it('logs AI events without financial details', () => {
+    const lines: string[] = [];
+    const original = console.info;
+    console.info = (message?: unknown) => {
+      lines.push(String(message));
+    };
+    try {
+      logAi('chat', { status: 'ok', durationMs: 12, offline: false });
+    } finally {
+      console.info = original;
+    }
+    assert.equal(lines[0]?.includes('246'), false);
+    assert.match(lines[0] ?? '', /spendwise-ai chat/);
+  });
+
+  it('accepts categorization JSON that uses explanation instead of reason', () => {
+    const suggestion = parseCategorySuggestion(
+      '{"category":"Transport","confidence":0.7,"explanation":"Fuel stop"}',
+      ['Transport'],
+    );
+    assert.equal(suggestion.category, 'Transport');
+    assert.equal(suggestion.reason, 'Fuel stop');
   });
 
   it('refuses delete or transfer requests without calling the model', async () => {
