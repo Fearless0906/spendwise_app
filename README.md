@@ -88,11 +88,54 @@ active states), shipped as small font subsets in `frontend/assets/fonts/`. After
 name, run `npm run icons` in `frontend/` to regenerate the subsets and
 `src/components/ui/material-symbols.json`; an unknown name fails typecheck.
 
+## SpendWise AI
+
+SpendWise AI is a local assistant. Figures (totals, budgets, reports, unusual spending) are computed
+from the signed-in user's rows. The model only categorizes a merchant or explains those figures.
+It never runs SQL, never invents totals, and never edits, deletes, or moves money.
+
+**Why this split:** the phone runs llama.cpp at `http://127.0.0.1:8080`. A Supabase Edge Function
+cannot reach that address, so `ai-finance` only reads Postgres with the caller's JWT and RLS.
+The Expo app calls the Edge Function for figures, then calls llama.cpp itself.
+
+Until `ai-finance` is deployed, the app uses the same calculator on transactions already loaded
+through the existing RLS queries.
+
+### What you must deploy or set
+
+This change does **not** create or alter a hosted Supabase project.
+
+1. Apply nothing to the database schema; AI reuses existing tables and RLS.
+2. Deploy the Edge Function when you are ready:
+   `supabase functions deploy ai-finance`
+   JWT verification stays on (`verify_jwt = true`).
+3. Optional Expo env defaults in `frontend/.env.local`:
+   `EXPO_PUBLIC_AI_PROVIDER`, `EXPO_PUBLIC_LOCAL_AI_BASE_URL`, `EXPO_PUBLIC_LOCAL_AI_MODEL`.
+4. In the app: Settings → SpendWise AI. Default URL is `http://127.0.0.1:8080`.
+
+### Phone connection
+
+- **Expo Go on the same HONOR phone as Termux llama.cpp:** keep `http://127.0.0.1:8080`.
+  Loopback stays on the phone, so the app can reach the local server.
+- **Expo on a computer, emulator, or web:** `127.0.0.1` is that computer, not the phone.
+  Set the Server URL to an address that device can reach. SpendWise does not disable Android
+  cleartext blocking or iOS App Transport Security. Production builds may refuse plain HTTP
+  except where the OS already allows loopback; prefer a reachable HTTPS URL in that case.
+
+Start llama.cpp with an OpenAI-compatible server, for example:
+
+```bash
+./llama-server -m Qwen2.5-1.5B-Instruct-Q4_K_M.gguf --host 127.0.0.1 --port 8080
+```
+
+Then open Settings, tap **Test connection**, and use **SpendWise AI**.
+
 ## Checks
 
 ```bash
 cd frontend
 npm run typecheck
 npm run lint
+npm test
 npm run gen:types   # regenerate src/lib/database.types.ts after a schema change (needs `supabase start`)
 ```

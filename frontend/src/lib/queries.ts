@@ -66,6 +66,7 @@ function useInvalidateLedger() {
       queryClient.invalidateQueries({ queryKey: queryKeys.transfers }),
       queryClient.invalidateQueries({ queryKey: queryKeys.wallets }),
       queryClient.invalidateQueries({ queryKey: queryKeys.notifications }),
+      queryClient.invalidateQueries({ queryKey: ['ai-finance-snapshot'] }),
     ]);
 }
 

@@ -2,10 +2,11 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
 
 import { BackAppBar } from '@/components/app-bar';
+import { CategorySuggestionCard } from '@/components/category-suggestion';
 import { ErrorState, LoadingState, Screen } from '@/components/screen';
 import { useToast } from '@/components/toast';
 import { Button, IconButton } from '@/components/ui/button';
@@ -13,7 +14,10 @@ import { SelectField, TextField } from '@/components/ui/fields';
 import { Icon } from '@/components/ui/icon';
 import { Card } from '@/components/ui/primitives';
 import { Text } from '@/components/ui/text';
+import { useAiSettings } from '@/hooks/use-ai';
 import { useLedger } from '@/hooks/use-ledger';
+import { suggestCategory } from '@/lib/ai/categorize';
+import type { CategorySuggestion } from '@/lib/ai/parse';
 import type { NewTransaction } from '@/lib/api';
 import { withoutAppLock } from '@/lib/app-lock-pause';
 import { currencySymbol, formatMoney } from '@/lib/format';
@@ -30,6 +34,11 @@ export default function AddTransactionScreen() {
   const createTransaction = useCreateTransaction();
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const aiSettings = useAiSettings();
+  const [suggestion, setSuggestion] = useState<CategorySuggestion | null>(null);
+  const [suggestionSource, setSuggestionSource] = useState<'model' | 'heuristic' | undefined>();
+  const [suggestionError, setSuggestionError] = useState<string | null>(null);
+  const [suggesting, setSuggesting] = useState(false);
 
   const { control, handleSubmit, reset, getValues, setValue, formState } = useForm<
     TransactionFormInput,
@@ -70,6 +79,42 @@ export default function AddTransactionScreen() {
     [categories],
   );
 
+  const merchant = useWatch({ control, name: 'merchant' }) ?? '';
+  const amountText = useWatch({ control, name: 'amount' }) ?? '';
+
+  const requestSuggestion = async () => {
+    const name = merchant.trim();
+    if (!name || !aiSettings.data) return;
+    setSuggesting(true);
+    setSuggestionError(null);
+    try {
+      const amount = Number(amountText);
+      const result = await suggestCategory({
+        merchant: name,
+        amount: Number.isFinite(amount) && amount > 0 ? amount : undefined,
+        categories,
+        settings: aiSettings.data,
+      });
+      setSuggestion(result.suggestion);
+      setSuggestionSource(result.source);
+    } catch (error) {
+      setSuggestion(null);
+      setSuggestionError(error instanceof Error ? error.message : 'Could not suggest a category');
+    } finally {
+      setSuggesting(false);
+    }
+  };
+
+  useEffect(() => {
+    if (merchant.trim().length < 3 || !aiSettings.data?.enabled) return;
+    const handle = setTimeout(() => {
+      void requestSuggestion();
+    }, 700);
+    return () => clearTimeout(handle);
+    // requestSuggestion closes over the latest merchant/categories; debounce on those inputs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [merchant, amountText, categories, aiSettings.data?.enabled, aiSettings.data?.baseUrl, aiSettings.data?.model]);
+
   const pickReceipt = async (source: 'library' | 'camera') => {
     const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.7 };
     if (source === 'camera' && Platform.OS !== 'web') {
@@ -100,6 +145,8 @@ export default function AddTransactionScreen() {
     });
     setReceipt(null);
     setSubmitError(null);
+    setSuggestion(null);
+    setSuggestionError(null);
   };
 
   const onSubmit = handleSubmit(async (values) => {
@@ -174,6 +221,22 @@ export default function AddTransactionScreen() {
                 error={fieldState.error?.message}
               />
             )}
+          />
+          <CategorySuggestionCard
+            suggestion={suggestion}
+            source={suggestionSource}
+            loading={suggesting}
+            error={suggestionError}
+            onRetry={() => void requestSuggestion()}
+            onDismiss={() => {
+              setSuggestion(null);
+              setSuggestionError(null);
+            }}
+            onApprove={() => {
+              const match = categories.find((category) => category.name === suggestion?.category);
+              if (match) setValue('categoryId', match.id, { shouldValidate: true });
+              setSuggestion(null);
+            }}
           />
           <Controller
             control={control}

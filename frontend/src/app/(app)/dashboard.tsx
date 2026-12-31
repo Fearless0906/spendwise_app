@@ -12,6 +12,8 @@ import { Badge, Card, Chip, ChipRow, Dot, EmptyState, ListCard, ProgressBar, Sec
 import { Text } from '@/components/ui/text';
 import { useLedger } from '@/hooks/use-ledger';
 import { firstName, formatMoney, formatMonth, formatPercent, formatRelative } from '@/lib/format';
+import { suggestedQuestions } from '@/lib/ai/language';
+import { useAiSettings } from '@/hooks/use-ai';
 import { useTransfers } from '@/lib/queries';
 import {
   balanceTrend,
@@ -43,6 +45,7 @@ export default function DashboardScreen() {
   const { profile, wallets, categories, transactions, currency, totalBalance, lookups } = ledger;
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
   const transfers = useTransfers();
+  const aiSettings = useAiSettings();
 
   const name = profile?.full_name || session?.user.email?.split('@')[0] || 'there';
 
@@ -138,6 +141,23 @@ export default function DashboardScreen() {
             ))}
           </ChipRow>
         </View>
+
+        <Card className="gap-md p-lg">
+          <View className="flex-row items-center justify-between">
+            <View className="min-w-0 flex-1">
+              <Text variant="title-lg">SpendWise AI</Text>
+              <Text variant="body-sm" className="text-ink-2">
+                Your Personal Financial Assistant
+              </Text>
+            </View>
+            <LinkButton label="Open" trailingIcon="chevron_right" onPress={() => router.navigate('/ai')} />
+          </View>
+          <ChipRow>
+            {suggestedQuestions[aiSettings.data?.language ?? 'en'].slice(0, 3).map((question) => (
+              <Chip key={question} label={question} selected={false} onPress={() => router.navigate('/ai')} />
+            ))}
+          </ChipRow>
+        </Card>
 
         <View accessibilityLabel="Financial overview" className="gap-md">
           <Card className="gap-sm p-lg">
