@@ -21,6 +21,7 @@ export default function AppLayout() {
       <Tabs.Screen name="wallets" options={{ href: null }} />
       <Tabs.Screen name="transfers/new" options={{ href: null }} />
       <Tabs.Screen name="notifications" options={{ href: null }} />
+      <Tabs.Screen name="ai" options={{ href: null }} />
     </Tabs>
   );
 }

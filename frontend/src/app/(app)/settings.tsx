@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { ActivityIndicator, Pressable, Switch, View } from 'react-native';
 
+import { AiSettingsSection } from '@/components/ai-settings-section';
 import { TitleAppBar } from '@/components/app-bar';
 import { Avatar } from '@/components/avatar';
 import { ErrorState, LoadingState, Screen } from '@/components/screen';
@@ -402,6 +403,8 @@ export default function SettingsScreen() {
             />
           </ListCard>
         </View>
+
+        <AiSettingsSection />
 
         <View className="gap-sm">
           <GroupTitle title="Account" />

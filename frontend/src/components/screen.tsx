@@ -1,4 +1,5 @@
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { RefreshControl, ScrollView, View, type ScrollViewInstance } from 'react-native';
+import { useRef } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { cn } from '@/lib/cn';
@@ -23,27 +24,45 @@ type ScreenProps = {
   onRefresh?: () => void;
   contentClassName?: string;
   footer?: React.ReactNode;
+  /** Increment to scroll the page to the latest content, e.g. a new chat reply. */
+  scrollToEndKey?: number;
 };
 
-export function Screen({ header, children, bottomSpace = 'tabs', refreshing, onRefresh, contentClassName, footer }: ScreenProps) {
+export function Screen({
+  header,
+  children,
+  bottomSpace = 'tabs',
+  refreshing,
+  onRefresh,
+  contentClassName,
+  footer,
+  scrollToEndKey,
+}: ScreenProps) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const bottom = bottomSpace === 'none' ? 24 : TAB_BAR_HEIGHT + TAB_BAR_LIFT + insets.bottom + 16;
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const tabClearance = bottomSpace === 'none' ? 24 : TAB_BAR_HEIGHT + TAB_BAR_LIFT + insets.bottom + 16;
+  const bottom = footer ? 16 : tabClearance;
   return (
     <View className="flex-1 bg-background">
       {header}
-      <ScrollView showsVerticalScrollIndicator={false}
+      <ScrollView
+        ref={scrollRef}
+        showsVerticalScrollIndicator={false}
         className="flex-1"
         contentContainerClassName={cn('px-page-margin py-lg gap-2xl', contentClassName)}
         contentContainerStyle={{ paddingBottom: bottom }}
         keyboardShouldPersistTaps="handled"
+        onContentSizeChange={() => {
+          if (scrollToEndKey) scrollRef.current?.scrollToEnd({ animated: true });
+        }}
         refreshControl={
           onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={colors.primary} /> : undefined
         }
       >
         {children}
       </ScrollView>
-      {footer}
+      {footer ? <View style={{ paddingBottom: tabClearance }}>{footer}</View> : null}
     </View>
   );
 }

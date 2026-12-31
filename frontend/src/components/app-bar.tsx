@@ -29,6 +29,11 @@ export function HeaderActions({ notificationsActive, action }: { notificationsAc
     <View className="flex-row items-center gap-sm">
       {action}
       <IconButton
+        icon="info"
+        accessibilityLabel="SpendWise AI"
+        onPress={() => router.navigate('/ai')}
+      />
+      <IconButton
         icon="notifications"
         accessibilityLabel={unread ? `Notifications, ${unread} unread` : 'Notifications'}
         active={notificationsActive}
